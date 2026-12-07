@@ -5,7 +5,8 @@
         ],
         "sha256": [
             "31dff2304c9cdfd1c5f16b249bf5c0538b8fc61b846d62fb3b02d7373a7a0a08",
-            "5d013bd01f331cebc48380699f5123ecdacacc0e7bcd6c8c574179dafcf2d101"
+            "5d013bd01f331cebc48380699f5123ecdacacc0e7bcd6c8c574179dafcf2d101",
+            "9e871a4a260710cd889ac6e77e88e902e65133aa2fff61e213eeea0810ea17a3"
         ]
     },
     "create_curator_table": {

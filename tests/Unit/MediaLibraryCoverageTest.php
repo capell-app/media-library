@@ -458,6 +458,7 @@ it('declares implemented media library contributions actions and feature capabil
         ->and(mediaLibraryCoverageStringValue($marketplace, 'summary'))->not->toBeEmpty()
         ->and($contributes)->toContain([
             'type' => 'admin-page',
+            'label' => 'Media health',
             'class' => MediaHealthPageContribution::class,
             'pageClass' => MediaHealthPage::class,
             'labelKey' => 'capell-admin::navigation.media_health',

@@ -38,7 +38,7 @@ This guide is for editors who manage images and files and owners deciding how to
 
 ### How to review media health
 
-1. Open **System > Media health**.
+1. Open **System > Site health > Media health**.
 2. Review the table's filename, size, usage count, issue, type, and last-used columns.
 3. Filter by **Missing alt text**, **Stale asset**, or **Unused asset** to focus the report.
 
@@ -46,7 +46,7 @@ This guide is for editors who manage images and files and owners deciding how to
 
 ### How to fix flagged media
 
-1. On **System > Media health**, filter the report to the issue you need to resolve.
+1. On **System > Site health > Media health**, filter the report to the issue you need to resolve.
 2. For missing alt text, use **Edit metadata** on the health row. This requires both global health-view access and the configured media-update permission; a global role alone does not grant this write. Read-only viewers can inspect the row and hand it to an authorised media editor. Use the main Media Library for other metadata or replacements.
 3. If you have destructive access, select confirmed unused records and use **Move unused media to quarantine**. That action hides records that nothing references (owner fields, content graph, rich text and widget settings) and keeps their files for the quarantine period. The scheduled `capell:media-purge-quarantined` command then deletes them for good, and restores any that became used again.
 
@@ -71,10 +71,10 @@ This guide is for editors who manage images and files and owners deciding how to
 
 ### Who does what
 
-| Role       | First useful screen                                                     |
-| ---------- | ----------------------------------------------------------------------- |
-| Editor     | **Media**: upload, organise, and add alt text                           |
-| Site owner | **System > Media health**: review missing-alt, stale, and unused assets |
+| Role       | First useful screen                                                                   |
+| ---------- | ------------------------------------------------------------------------------------- |
+| Editor     | **Media**: upload, organise, and add alt text                                         |
+| Site owner | **System > Site health > Media health**: review missing-alt, stale, and unused assets |
 
 ## Troubleshooting for editors
 

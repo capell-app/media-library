@@ -26,7 +26,7 @@ return new class extends Migration
             $table->unsignedBigInteger('source_id');
             $table->timestamps();
 
-            $table->unique(['source_table', 'source_id', 'media_id']);
+            $table->unique(['source_table', 'source_id', 'media_id'], TableName::index('curator_structured_usages', ['source_table', 'source_id', 'media_id'], 'unique'));
             $table->index(['media_id', 'site_id']);
         });
 
