@@ -37,7 +37,7 @@ test('duplicate media query returns byte-identical curator rows across different
     $records = BuildDuplicateMediaQueryAction::run()->get()->keyBy('id');
 
     expect($records->keys()->all())->toContain($firstDuplicateId, $secondDuplicateId)
-        ->and($records->keys()->all())->not->toContain($uniqueMediaId, $missingFileMediaId)
+        ->and($records->keys()->all())->not->toContain($uniqueMediaId)->not->toContain($missingFileMediaId)
         ->and(mediaGapIntAttribute(mediaGapRecord($records, $firstDuplicateId), 'duplicate_count'))->toBe(2)
         ->and(mediaGapIntAttribute(mediaGapRecord($records, $secondDuplicateId), 'duplicate_count'))->toBe(2)
         ->and(mediaGapStringAttribute(mediaGapRecord($records, $firstDuplicateId), 'duplicate_hash'))->toBe(hash('sha256', 'same-image-bytes'))
@@ -63,7 +63,7 @@ test('orphan media query returns unused media from configured owner foreign keys
     $records = BuildOrphanMediaQueryAction::run()->get()->keyBy('id');
 
     expect($records->keys()->all())->toContain($orphanMediaId)
-        ->and($records->keys()->all())->not->toContain($usedMediaId, $thumbnailMediaId)
+        ->and($records->keys()->all())->not->toContain($usedMediaId)->not->toContain($thumbnailMediaId)
         ->and(mediaGapIntAttribute(mediaGapRecord($records, $orphanMediaId), 'usage_count'))->toBe(0);
 });
 

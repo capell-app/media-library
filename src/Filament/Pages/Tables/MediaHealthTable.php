@@ -89,7 +89,7 @@ class MediaHealthTable implements TableConfigurator
             ])
             ->headerActions(self::nextActions())
             ->recordActions(self::rowActions())
-            ->emptyStateHeading(fn (HasTable $livewire): ?string => self::emptyStateHeading(self::activeIssueFilterValue($livewire)))
+            ->emptyStateHeading(fn (HasTable $livewire): string => self::emptyStateHeading(self::activeIssueFilterValue($livewire)))
             ->emptyStateDescription(fn (HasTable $livewire): ?string => self::emptyStateDescription(self::activeIssueFilterValue($livewire)))
             ->toolbarActions([
                 BulkAction::make('delete_orphan_media')
@@ -256,13 +256,14 @@ class MediaHealthTable implements TableConfigurator
      * null outside that case so Filament's own default empty-state heading
      * applies to a genuinely healthy, unfiltered library.
      */
-    public static function emptyStateHeading(?string $issueFilterValue): ?string
+    public static function emptyStateHeading(?string $issueFilterValue): string
     {
         if ($issueFilterValue === MediaHealthIssue::Unused->value && self::usageDetectionUnavailable()) {
             return __('capell-media-library::package.media_health.empty_state.unused_unavailable_heading');
         }
 
-        return null;
+        // Filament's default would read "No curator medias".
+        return __('capell-media-library::package.media_health.empty_state.heading');
     }
 
     public static function emptyStateDescription(?string $issueFilterValue): ?string

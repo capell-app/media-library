@@ -4,6 +4,7 @@ All notable changes to `capell-app/media-library` will be documented in this fil
 
 ## Unreleased
 
+- Media health now shows "No media to review" when its table is empty instead of "No curator medias".
 - Changed the admin URL of the Media Library library resource from `/admin/curator-media` to `/admin/media-library/curator-media`, so every package route surface starts with the package segment. Bookmarks and Filament route names such as `filament.admin.resources.curator-media.index` become `filament.admin.resources.media-library.curator-media.index`. No redirects are provided from the old URLs.
 
 - Prepared package metadata and documentation for ongoing Capell 0.0.x package work.

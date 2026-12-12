@@ -42,7 +42,7 @@ test('missing rights metadata query reports curator rows without license or attr
         $emptyLicenseMediaId,
         $invalidExifMediaId,
     )
-        ->and($records->keys()->all())->not->toContain($licensedMediaId, $creditedMediaId);
+        ->and($records->keys()->all())->not->toContain($licensedMediaId)->not->toContain($creditedMediaId);
 });
 
 test('missing rights metadata query can use custom metadata keys', function (): void {

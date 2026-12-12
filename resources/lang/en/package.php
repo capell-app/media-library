@@ -56,9 +56,10 @@ return [
     ],
     'fields' => [
         'copyright' => 'Copyright holder',
-        'copyright_help' => 'Who owns this file, for example the photographer or agency. Media Health lists files with no copyright or licence recorded.',
+        'copyright_help' => 'Who owns this file, such as the photographer or agency. Media Health lists files with no copyright or licence recorded.',
         'licence' => 'Licence',
         'licence_help' => 'The terms it may be used under, for example CC BY 4.0 or licensed for this site.',
+        'upload_alt_help' => 'Describe the image for people who cannot see it. It is optional, and you can add it later.',
     ],
     'media_health' => [
         'repair_preview_image' => 'Image being described',
@@ -108,6 +109,7 @@ return [
             'storage_unavailable' => 'Not found on the configured disk, or the disk is unavailable.',
         ],
         'empty_state' => [
+            'heading' => 'No media to review',
             'unused_unavailable_heading' => 'Unused detection is unavailable',
             'unused_unavailable_description' => 'No owner foreign keys are configured, so unused media cannot be detected. This is not proof that every asset is in use. Configure capell.media_library.owner_foreign_keys to enable this check.',
             'filtered_description' => 'No media currently carries the selected issue.',

@@ -5,7 +5,7 @@
         "default": {
             "source": {
                 "ref": "HEAD",
-                "commit": "5f5007838b0b9cef43f039729ff1bc69715e018c",
+                "commit": "953e8fd8080881ce1256048384d8ae4a32dbd56b",
                 "providers": {
                     "MediaLibraryServiceProvider.php": "66139126ec3e260c01d55c3155555319efb76a870f234cf762d0972ab43313ad",
                     "Providers/MigrationMetadataServiceProvider.php": "a3acf58b7a8f5c4a398bbf37f0c99d0f4bd3c3172fef1e6a457faf7d46b610af"
@@ -315,8 +315,8 @@
                     "Illuminate\\Database\\Events\\MigrationsEnded": [
                         {
                             "after": [
-                                "<package:installer>/src/Providers/InstallerServiceProvider.php",
-                                "static Capell\\Installer\\Providers\\InstallerServiceProvider():void",
+                                "<package:core>/src/Providers/CapellServiceProvider.php",
+                                "static Capell\\Core\\Providers\\CapellServiceProvider():void",
                                 []
                             ],
                             "before": null,

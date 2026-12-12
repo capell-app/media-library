@@ -346,3 +346,34 @@ it('keeps an explicit local Curator config for real picker uploads', function ()
     Storage::disk('local')->assertExists($media->path);
     Storage::disk('public')->assertMissing($media->path);
 });
+
+it('asks for optional alt text beside a picker upload and saves it on the new image', function (): void {
+    $page = Page::factory()->create();
+    $form = Livewire::test(PageMediaPickerForm::class, ['record' => $page]);
+    $picker = pageMediaPickerField($form->instance());
+
+    $panel = Livewire::test('curator-panel', ['settings' => pageMediaPickerSettings($picker)])
+        ->assertDontSee(__('capell-media-library::package.fields.upload_alt_help'))
+        ->set('panelData.files_to_add', [UploadedFile::fake()->image('harbour.jpg')])
+        ->assertSee(__('capell-media-library::package.fields.upload_alt_help'))
+        ->set('panelData.alt', 'Fishing boats in a harbour at dawn')
+        ->callAction('addFiles')
+        ->assertHasNoErrors();
+
+    $media = CuratorMedia::query()->sole();
+    expect($media->alt)->toBe('Fishing boats in a harbour at dawn')
+        ->and($panel->get('selected.0.alt'))->toBe('Fishing boats in a harbour at dawn');
+});
+
+it('uploads through the picker without alt text because it is optional', function (): void {
+    $page = Page::factory()->create();
+    $form = Livewire::test(PageMediaPickerForm::class, ['record' => $page]);
+    $picker = pageMediaPickerField($form->instance());
+
+    Livewire::test('curator-panel', ['settings' => pageMediaPickerSettings($picker)])
+        ->set('panelData.files_to_add', [UploadedFile::fake()->image('harbour.jpg')])
+        ->callAction('addFiles')
+        ->assertHasNoErrors();
+
+    expect(CuratorMedia::query()->sole()->alt)->toBeNull();
+});

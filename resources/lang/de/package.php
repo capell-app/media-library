@@ -59,6 +59,7 @@ return [
         'copyright_help' => 'Wem diese Datei gehört, zum Beispiel der Fotograf oder die Agentur. Die Medienübersicht listet Dateien ohne erfasstes Urheberrecht oder erfasste Lizenz auf.',
         'licence' => 'Lizenz',
         'licence_help' => 'Die Bedingungen, unter denen sie verwendet werden darf, zum Beispiel CC BY 4.0 oder für diese Website lizenziert.',
+        'upload_alt_help' => 'Beschreiben Sie das Bild für Menschen, die es nicht sehen können. Das ist optional und lässt sich später ergänzen.',
     ],
     'media_health' => [
         'repair_preview_image' => 'Zu beschreibendes Bild',
@@ -108,6 +109,7 @@ return [
             'storage_unavailable' => 'Auf dem konfigurierten Datenträger nicht gefunden, oder der Datenträger ist nicht verfügbar.',
         ],
         'empty_state' => [
+            'heading' => 'Keine Medien zu prüfen',
             'unused_unavailable_heading' => 'Erkennung ungenutzter Medien nicht verfügbar',
             'unused_unavailable_description' => 'Es sind keine Besitzer-Fremdschlüssel konfiguriert, daher können ungenutzte Medien nicht erkannt werden. Das ist kein Beleg dafür, dass jedes Asset verwendet wird. Konfigurieren Sie capell.media_library.owner_foreign_keys, um diese Prüfung zu aktivieren.',
             'filtered_description' => 'Aktuell trägt kein Medium das ausgewählte Problem.',

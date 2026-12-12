@@ -492,7 +492,7 @@ it('declares implemented media library contributions actions and feature capabil
         ->and($actions)->toHaveKey('migrateSpatieMediaToCurator', MigrateSpatieMediaToCuratorAction::class)
         ->and($permissions)->toBe(MediaLibraryPermission::names())
         ->and($capabilities)->toBe([])
-        ->and($deferredContributions)->not->toContain('admin-page', 'model', 'configurator', 'health-check')
+        ->and($deferredContributions)->not->toContain('admin-page')->not->toContain('model')->not->toContain('configurator')->not->toContain('health-check')
         ->and(class_implements(MediaMigrationCommandContribution::class))->toContain(ExtensionContribution::class)
         ->and(class_implements(MediaLibraryHealthContribution::class))->toContain(ChecksExtensionHealth::class);
 });

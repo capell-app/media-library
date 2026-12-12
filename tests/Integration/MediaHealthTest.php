@@ -56,7 +56,7 @@ test('media_health_query_uses_curator_rows_and_known_owner_foreign_keys', functi
 
     $records = BuildMediaHealthQueryAction::run()->get()->keyBy('id');
 
-    expect($records->keys()->all())->not->toContain($healthyMediaId, $thumbnailMediaId);
+    expect($records->keys()->all())->not->toContain($healthyMediaId)->not->toContain($thumbnailMediaId);
     expect($records->keys()->all())->toContain($missingAltMediaId, $unusedMediaId, $staleMediaId);
 
     $missingAltMedia = mediaHealthRecord($records, $missingAltMediaId);
@@ -319,16 +319,16 @@ test('the empty state distinguishes unavailable unused detection from a genuine 
 
     expect(MediaHealthTable::emptyStateHeading('unused'))->toBe('Unused detection is unavailable')
         ->and(MediaHealthTable::emptyStateDescription('unused'))->toContain('No owner foreign keys are configured')
-        ->and(MediaHealthTable::emptyStateHeading('stale'))->toBeNull()
+        ->and(MediaHealthTable::emptyStateHeading('stale'))->toBe('No media to review')
         ->and(MediaHealthTable::emptyStateDescription('stale'))->toBe('No media currently carries the selected issue.')
-        ->and(MediaHealthTable::emptyStateHeading(null))->toBeNull()
+        ->and(MediaHealthTable::emptyStateHeading(null))->toBe('No media to review')
         ->and(MediaHealthTable::emptyStateDescription(null))->toBeNull();
 
     config()->set('capell.media_library.owner_foreign_keys', [
         ['table' => 'test_curator_owners', 'column' => 'image_id'],
     ]);
 
-    expect(MediaHealthTable::emptyStateHeading('unused'))->toBeNull()
+    expect(MediaHealthTable::emptyStateHeading('unused'))->toBe('No media to review')
         ->and(MediaHealthTable::emptyStateDescription('unused'))->toBe('No media currently carries the selected issue.');
 });
 
@@ -403,7 +403,7 @@ test('missing alt media query exposes image candidates with usage counts', funct
     $records = BuildMissingAltMediaQueryAction::run()->get()->keyBy('id');
 
     expect($records->keys()->all())->toBe([$usedMissingAltMediaId, $unusedMissingAltMediaId])
-        ->and($records->keys()->all())->not->toContain($completeMediaId, $documentMediaId)
+        ->and($records->keys()->all())->not->toContain($completeMediaId)->not->toContain($documentMediaId)
         ->and(mediaHealthIntAttribute(mediaHealthRecord($records, $usedMissingAltMediaId), 'usage_count'))->toBe(1)
         ->and(mediaHealthIntAttribute(mediaHealthRecord($records, $unusedMissingAltMediaId), 'usage_count'))->toBe(0)
         ->and(mediaHealthRecord($records, $usedMissingAltMediaId)->getAttribute('media_missing_alt_signal'))->toBe('missing_alt');
@@ -699,7 +699,7 @@ test('alt repair fails closed for missing private and unsupported files without 
         ->and($dom->querySelector('img'))->toBeNull()
         ->and($dom->querySelector('a'))->toBeNull()
         ->and($dom->querySelector('[role="status"]'))->not->toBeNull()
-        ->and($html)->not->toContain('opaque-secret', 'media/');
+        ->and($html)->not->toContain('opaque-secret')->not->toContain('media/');
 })->with(['missing', 'private', 'storage-private', 'unsupported']);
 
 test('alt repair image access requires the metadata permission', function (): void {

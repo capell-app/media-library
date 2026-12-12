@@ -7,7 +7,7 @@
         "curator",
         "filament"
     ],
-    "license": "proprietary",
+    "license": "MIT",
     "authors": [
         {
             "name": "Howdu",
