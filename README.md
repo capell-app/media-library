@@ -10,7 +10,7 @@ From a row you can type alt text in Edit metadata, which needs permission to upd
 
 - **Price and availability:** Check current availability and price on the [Capell Marketplace listing](https://capell.app/marketplace/extensions/media-library).
 - **Licence:** Published under MIT in `composer.json`.
-- **Requires:** `PHP ^8.4`, `capell-app/admin ^1.0.78`, `capell-app/core ^1.0.87`, `awcodes/filament-curator ^1.0|^5.0`.
+- **Requires:** `PHP ^8.4`, `capell-app/admin ^1.0.78`, `capell-app/core ^1.0.87`, `awcodes/filament-curator ^5.6.6`.
 - **Install:** `composer require capell-app/media-library`.
 
 ## Quick Start

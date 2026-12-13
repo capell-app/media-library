@@ -84,7 +84,9 @@ it('keeps picker selection validation on the server and file validation in panel
 
     $rules = $settings['rules'];
     throw_unless(is_array($rules), RuntimeException::class);
-    expect(collect($rules)->contains(fn (mixed $rule): bool => $rule instanceof Closure))->toBeTrue();
+    // Curator hands the panel only the string file rules; the selection closure stays on the server.
+    expect($rules)->toContain('dimensions:min_width=100', 'image')
+        ->and(collect($rules)->contains(fn (mixed $rule): bool => $rule instanceof Closure))->toBeFalse();
 
     Livewire::test('curator-panel', ['settings' => $settings])
         ->assertSet('validationRules', ['dimensions:min_width=100', 'image'])
