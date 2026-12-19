@@ -17,7 +17,7 @@
     "surfaces": ["admin"],
     "dependencies": {
         "requires": ["capell-app/admin", "capell-app/core"],
-        "supports": ["capell-app/media-ai", "capell-app/seo-suite"],
+        "supports": ["capell-app/ai-orchestrator", "capell-app/seo-suite"],
         "conflicts": []
     },
     "providers": {

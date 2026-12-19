@@ -89,6 +89,6 @@ Read [CHANGELOG.md](CHANGELOG.md) before upgrading.
 - [Capell content language plan](../../docs/CONTENT_LANGUAGE_PLAN.md)
 - [Capell documentation design system](../../docs/DESIGN_SYSTEM.md)
 - [Capell and package ERD notes](../../docs/erd/capell-and-package-erds.md)
-- Related packages: [Media AI](../media-ai/README.md), [SEO Checks](../seo-suite/README.md).
+- Related packages: [AI Orchestrator](../ai-orchestrator/README.md), [SEO Checks](../seo-suite/README.md).
 
 <!-- prettier-ignore-end -->

@@ -25,6 +25,7 @@
         },
         {
             "id": "media-health-table",
+            "sameCaptureAs": "media-health-page",
             "title": "Media health table.",
             "package": "media-library",
             "surface": "admin",
