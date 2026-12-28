@@ -84,6 +84,7 @@ Media Library is an **Available** Capell package in the **Capell Essentials** pr
 - `ResolveOwnerForeignKeysAction`
 - `DispatchMissingAltMediaSignalsAction`
 - `EnsureMediaLibraryPermissionsAction`
+- `InstallMediaLibraryPackageAction`
 - `MigrateSpatieMediaToCuratorAction`
 - `PurgeQuarantinedMediaAction`
 - `RestrictMediaWriteAction`
@@ -118,6 +119,7 @@ Media Library is an **Available** Capell package in the **Capell Essentials** pr
 - `buildOrphanMediaQuery: Capell\MediaLibrary\Actions\DashboardReports\BuildOrphanMediaQueryAction`
 - `deleteOrphanMediaRecords: Capell\MediaLibrary\Actions\DashboardReports\DeleteOrphanMediaRecordsAction`
 - `dispatchMissingAltMediaSignals: Capell\MediaLibrary\Actions\DispatchMissingAltMediaSignalsAction`
+- `install: Capell\MediaLibrary\Actions\InstallMediaLibraryPackageAction`
 - `migrateSpatieMediaToCurator: Capell\MediaLibrary\Actions\MigrateSpatieMediaToCuratorAction`
 
 ### Scheduled commands

@@ -49,6 +49,8 @@ return [
         'model_label' => 'Mediendatei',
         'plural_model_label' => 'Mediendateien',
         'navigation_label' => 'Medienbibliothek',
+        'who_can_change_it' => 'Wer kann sie ändern?',
+        'close' => 'Schließen',
     ],
     'permission_levels' => [
         'delete' => 'Zerstörerischer Zugriff',

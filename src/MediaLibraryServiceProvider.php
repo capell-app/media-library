@@ -31,7 +31,11 @@ use Capell\MediaLibrary\Livewire\CuratorPanel;
 use Capell\MediaLibrary\Models\CuratorMedia;
 use Capell\MediaLibrary\Policies\CuratorMediaPolicy;
 use Capell\MediaLibrary\Support\CuratorMediaListContext;
+use Capell\MediaLibrary\Support\CuratorMediaReview;
 use Capell\MediaLibrary\Support\CuratorMediaSiteAccess;
+use Capell\MediaLibrary\Support\PictureToken;
+use Filament\Support\Assets\Css;
+use Filament\Support\Facades\FilamentAsset;
 use Illuminate\Auth\Events\Authenticated;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Database\Events\MigrationsEnded;
@@ -79,15 +83,18 @@ final class MediaLibraryServiceProvider extends ServiceProvider
     protected function bootInstalledRuntime(): void
     {
         $this->ensurePermissions();
+        PictureToken::ensure();
         $this->registerMediaBackend();
         $this->app->booted(static fn () => Livewire::component('curator-panel', CuratorPanel::class));
         CapellCore::registerModels([CuratorMedia::class]);
         $this->app->scoped(CuratorMediaSiteAccess::class);
         $this->app->scoped(CuratorMediaListContext::class);
+        $this->app->scoped(CuratorMediaReview::class);
         Gate::policy(CuratorMedia::class, CuratorMediaPolicy::class);
 
         if (class_exists(CapellAdmin::class)) {
             CapellAdmin::registerExtensionPage(self::$packageName, MediaHealthPage::class);
+            FilamentAsset::register([Css::make('photo-picker', __DIR__ . '/../resources/css/photo-picker.css')], package: self::$packageName);
         }
 
         if ($this->app->runningInConsole()) {

@@ -28,6 +28,8 @@ This guide is for editors who manage images and files and owners deciding how to
 2. Replace its file with a new version.
 3. Save. Pages that use it pick up the new file.
 
+A file that a live page uses can be changed only by somebody who may publish that page. If you cannot change it, ask an editor, or upload a new file and use that in your draft.
+
 ### How to pick media while editing a page
 
 1. While editing a page or widget, click an image field.

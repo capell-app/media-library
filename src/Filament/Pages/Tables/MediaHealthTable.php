@@ -48,6 +48,7 @@ class MediaHealthTable implements TableConfigurator
                 TextColumn::make('name')
                     ->label(__('capell-admin::table.filename'))
                     ->size('sm')
+                    ->wrap()
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('size')
@@ -64,6 +65,7 @@ class MediaHealthTable implements TableConfigurator
                     ->label(__('capell-media-library::package.media_health.issues_column'))
                     ->size('sm')
                     ->badge()
+                    ->wrap()
                     ->state(fn (CuratorMedia $record): array => MediaHealthIssuesData::fromRecord($record)->labels()),
                 TextColumn::make('type')
                     ->label(__('capell-admin::table.media_type'))

@@ -110,6 +110,23 @@ final class CuratorMediaSiteAccess
     }
 
     /**
+     * Content graph producers that target Core's Spatie media use the `media` type with Spatie ids, which are a
+     * different id space, so only Curator-typed edges are read here.
+     *
+     * @return list<string>
+     */
+    public function curatorTargetTypes(): array
+    {
+        return array_values(array_unique(array_filter([
+            CuratorMedia::class,
+            BaseCuratorMedia::class,
+            'curator_media',
+            Relation::getMorphAlias(CuratorMedia::class),
+            Relation::getMorphAlias(BaseCuratorMedia::class),
+        ], is_string(...))));
+    }
+
+    /**
      * @return array{siteIds: list<int>, unscoped: bool}
      */
     private function usage(int $mediaId, CuratorMedia $media): array
@@ -183,22 +200,5 @@ final class CuratorMediaSiteAccess
         }
 
         return $this->ownerColumns = $columns;
-    }
-
-    /**
-     * Content graph producers that target Core's Spatie media use the `media` type with Spatie ids, which are a
-     * different id space, so only Curator-typed edges are read here.
-     *
-     * @return list<string>
-     */
-    private function curatorTargetTypes(): array
-    {
-        return array_values(array_unique(array_filter([
-            CuratorMedia::class,
-            BaseCuratorMedia::class,
-            'curator_media',
-            Relation::getMorphAlias(CuratorMedia::class),
-            Relation::getMorphAlias(BaseCuratorMedia::class),
-        ], is_string(...))));
     }
 }

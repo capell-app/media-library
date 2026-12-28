@@ -6,6 +6,7 @@ namespace Capell\MediaLibrary\Support;
 
 use Capell\Admin\Policies\Concerns\ResolvesShieldPermission;
 use Capell\Admin\Support\SiteScope;
+use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\MediaLibrary\Enums\MediaLibraryPermission;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -47,12 +48,12 @@ final class MediaHealthAuthorization
 
     private static function hasGlobalPermission(?Authenticatable $actor, string $permission): bool
     {
-        if (! $actor instanceof Authenticatable || ! SiteScope::isGlobalActor($actor) || ! method_exists($actor, 'checkPermissionTo')) {
+        if (! $actor instanceof Authenticatable || ! SiteScope::isGlobalActor($actor)) {
             return false;
         }
 
         try {
-            return $actor->checkPermissionTo($permission) === true;
+            return resolve(UserAccess::class)->hasPermission($actor, $permission);
         } catch (Throwable) {
             return false;
         }

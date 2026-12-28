@@ -9,6 +9,7 @@ use Capell\Core\Contracts\Media\MediaContract;
 use Capell\MediaLibrary\Actions\RestrictMediaWriteAction;
 use Capell\MediaLibrary\Actions\SanitizeSvgUploadAction;
 use Capell\MediaLibrary\Jobs\CalculateMediaChecksumJob;
+use Capell\MediaLibrary\Support\CuratorMediaReview;
 use Capell\MediaLibrary\Support\CuratorMediaSiteListScope;
 use Capell\MediaLibrary\Support\SvgContentDetector;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -322,6 +323,11 @@ final class CuratorMedia extends BaseCuratorMedia implements MediaContract
     protected static function booted(): void
     {
         self::addGlobalScope(new CuratorMediaSiteListScope);
+
+        // Pictures on live pages follow the same review as the page, whichever screen or code writes them.
+        self::updating(CuratorMediaReview::refuseUnreviewedChange(...));
+        self::deleting(CuratorMediaReview::refuseUnreviewedChange(...));
+        self::restoring(CuratorMediaReview::refuseUnreviewedChange(...));
 
         self::created(static function (self $media): void {
             $media->sanitizeStoredSvgInPlace();

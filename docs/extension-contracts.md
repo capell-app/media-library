@@ -144,3 +144,26 @@ app()->singleton(ExampleGalleryUsageResolver::class);
 // Media Library resolves the classes listed in config('capell.media_library.usage_reference_resolvers'), in order,
 // so add ExampleGalleryUsageResolver::class to that list in config/capell.php.
 ```
+
+## Action `install`
+
+Gives a new site a `CURATOR_GLIDE_TOKEN` of its own through `curator:token`. A token that is set already stays, also one
+that only the environment file holds. Where that file cannot be written, or the configuration is cached, the site uses a
+token made from its application key.
+
+A site that runs on several servers needs the same token on each of them. The installation writes it into the environment
+file of one server, so copy the line to the others. Until then they refuse each other's picture addresses.
+
+<!-- example: action install -->
+
+```php
+<?php
+declare(strict_types=1);
+
+namespace App\CapellExamples\MediaLibrary;
+
+function runInstall(\Capell\Core\Data\PackageData $package, array $arguments = [], ?\Capell\Core\Contracts\ProgressReporter $reporter = null): void
+{
+    \Capell\MediaLibrary\Actions\InstallMediaLibraryPackageAction::run($package, $arguments, $reporter);
+}
+```

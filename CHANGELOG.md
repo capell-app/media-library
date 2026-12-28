@@ -4,6 +4,10 @@ All notable changes to `capell-app/media-library` will be documented in this fil
 
 ## Unreleased
 
+- Long names and several issues in the table of Media health wrap, so the actions of a file stay on the screen.
+- The window to choose a photo opens on a site that has no picture token (`CURATOR_GLIDE_TOKEN`). It answered with an error as soon as the library held a photo. Installing the package now writes a token of the site's own, and never replaces one that is there. A site without one uses a token made from its application key.
+- The window to choose a photo gives the photos the room, with the upload box beside them, or below them on a phone. On a site without an admin theme of its own the photos stood in a strip as wide as a finger.
+- A library file on a live page follows the same review as the page: only somebody who may publish there can change, delete or restore it. Files that only drafts use, and new uploads, stay open to everybody who may edit media.
 - Media health now shows "No media to review" when its table is empty instead of "No curator medias".
 - Changed the admin URL of the Media Library library resource from `/admin/curator-media` to `/admin/media-library/curator-media`, so every package route surface starts with the package segment. Bookmarks and Filament route names such as `filament.admin.resources.curator-media.index` become `filament.admin.resources.media-library.curator-media.index`. No redirects are provided from the old URLs.
 

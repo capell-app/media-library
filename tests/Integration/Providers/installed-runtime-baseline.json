@@ -5,9 +5,9 @@
         "default": {
             "source": {
                 "ref": "HEAD",
-                "commit": "953e8fd8080881ce1256048384d8ae4a32dbd56b",
+                "commit": "0d9ac79026881affdc72fc302a36eeede50ade70",
                 "providers": {
-                    "MediaLibraryServiceProvider.php": "66139126ec3e260c01d55c3155555319efb76a870f234cf762d0972ab43313ad",
+                    "MediaLibraryServiceProvider.php": "b8aa78202680e446dfbcb056c8aeb5b77f697cea71885b543f84c330d9cc02ad",
                     "Providers/MigrationMetadataServiceProvider.php": "a3acf58b7a8f5c4a398bbf37f0c99d0f4bd3c3172fef1e6a457faf7d46b610af"
                 },
                 "configure": null
@@ -26,6 +26,14 @@
                             "tag": null,
                             "type": "page"
                         }
+                    ]
+                ],
+                "assets": [
+                    [
+                        "Filament\\Support\\Assets\\Css",
+                        "photo-picker",
+                        "capell-app/media-library",
+                        "<package>/src/../resources/css/photo-picker.css"
                     ]
                 ],
                 "bindings": {
@@ -80,6 +88,17 @@
                             {
                                 "abstract": "Capell\\MediaLibrary\\Support\\CuratorMediaListContext",
                                 "concrete": "Capell\\MediaLibrary\\Support\\CuratorMediaListContext"
+                            }
+                        ],
+                        "shared": true
+                    },
+                    "Capell\\MediaLibrary\\Support\\CuratorMediaReview": {
+                        "concrete": [
+                            "<vendor>/laravel/framework/src/Illuminate/Container/Container.php",
+                            "Illuminate\\Container\\Container( $container,  $parameters): bound=Illuminate\\Foundation\\Application",
+                            {
+                                "abstract": "Capell\\MediaLibrary\\Support\\CuratorMediaReview",
+                                "concrete": "Capell\\MediaLibrary\\Support\\CuratorMediaReview"
                             }
                         ],
                         "shared": true
@@ -301,13 +320,32 @@
                         "Awcodes\\Curator\\Observers\\MediaObserver@deleted",
                         "Capell\\Frontend\\Support\\Cache\\FrontendCacheInvalidationObserver@deleted"
                     ],
+                    "eloquent.deleting: Capell\\MediaLibrary\\Models\\CuratorMedia": [
+                        [
+                            "<package>/src/Support/CuratorMediaReview.php",
+                            "static Capell\\MediaLibrary\\Support\\CuratorMediaReview::refuseUnreviewedChange(Capell\\MediaLibrary\\Models\\CuratorMedia $media):void source=c5b613c3cb121c3f0481e9089907eaf3",
+                            []
+                        ]
+                    ],
                     "eloquent.restored: Capell\\MediaLibrary\\Models\\CuratorMedia": [
                         "Capell\\Frontend\\Support\\Cache\\FrontendCacheInvalidationObserver@restored"
+                    ],
+                    "eloquent.restoring: Capell\\MediaLibrary\\Models\\CuratorMedia": [
+                        [
+                            "<package>/src/Support/CuratorMediaReview.php",
+                            "static Capell\\MediaLibrary\\Support\\CuratorMediaReview::refuseUnreviewedChange(Capell\\MediaLibrary\\Models\\CuratorMedia $media):void source=c5b613c3cb121c3f0481e9089907eaf3",
+                            []
+                        ]
                     ],
                     "eloquent.saved: Capell\\MediaLibrary\\Models\\CuratorMedia": [
                         "Capell\\Frontend\\Support\\Cache\\FrontendCacheInvalidationObserver@saved"
                     ],
                     "eloquent.updating: Capell\\MediaLibrary\\Models\\CuratorMedia": [
+                        [
+                            "<package>/src/Support/CuratorMediaReview.php",
+                            "static Capell\\MediaLibrary\\Support\\CuratorMediaReview::refuseUnreviewedChange(Capell\\MediaLibrary\\Models\\CuratorMedia $media):void source=c5b613c3cb121c3f0481e9089907eaf3",
+                            []
+                        ],
                         "Awcodes\\Curator\\Observers\\MediaObserver@updating"
                     ]
                 },
@@ -316,10 +354,16 @@
                         {
                             "after": [
                                 "<package:core>/src/Providers/CapellServiceProvider.php",
+                                "static Capell\\Core\\Providers\\CapellServiceProvider(Illuminate\\Database\\Events\\MigrationsEnded $event):void",
+                                {
+                                    "ownConnection": "testing"
+                                }
+                            ],
+                            "before": [
+                                "<package:core>/src/Providers/CapellServiceProvider.php",
                                 "static Capell\\Core\\Providers\\CapellServiceProvider():void",
                                 []
                             ],
-                            "before": null,
                             "entry": [
                                 "<package>/src/Actions/DashboardReports/DiscoverOwnerForeignKeysAction.php",
                                 "static Capell\\MediaLibrary\\Actions\\DashboardReports\\DiscoverOwnerForeignKeysAction::flush():void source=d762223992ba40ce0602a8f80ff1fd5d",

@@ -49,6 +49,8 @@ return [
         'model_label' => 'Media file',
         'plural_model_label' => 'Media files',
         'navigation_label' => 'Media library',
+        'who_can_change_it' => 'Who can change it',
+        'close' => 'Close',
     ],
     'permission_levels' => [
         'delete' => 'Destructive access',

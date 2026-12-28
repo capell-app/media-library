@@ -62,6 +62,10 @@
             "screenshotPath": "packages/media-library/docs/screenshots/curator-media-field-inside-a-form.png",
             "beforeWait": [
                 {
+                    "type": "waitFor",
+                    "selector": ".filepond--label-action"
+                },
+                {
                     "type": "scrollIntoView",
                     "selector": "button:has-text(\"Add media\")",
                     "block": "center"

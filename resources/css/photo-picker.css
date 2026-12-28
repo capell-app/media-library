@@ -1,0 +1,113 @@
+/*
+ * The photo picker's window. Its view comes with Tailwind class names that no style sheet of the admin has, so the
+ * list of photos was a sliver beside the upload box. These rules lay it out without a build of the site's own theme.
+ */
+.fi-modal-window:has(.curator-panel) {
+    padding: 0;
+}
+
+.fi-modal-window:has(.curator-panel) .fi-modal-header {
+    display: none;
+}
+
+.curator-panel {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.curator-panel-toolbar {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    border-bottom: 1px solid var(--gray-200);
+    padding: 0.5rem 1rem;
+}
+
+.dark .curator-panel-toolbar {
+    border-color: rgba(255, 255, 255, 0.1);
+}
+
+.curator-panel-toolbar + div {
+    display: flex;
+    min-height: 0;
+    flex: 1 1 auto;
+    flex-direction: column;
+    overflow-y: auto;
+}
+
+.curator-panel-gallery {
+    flex: none;
+    min-width: 0;
+    padding: 1rem;
+}
+
+.curator-picker-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
+    gap: 1rem;
+}
+
+.curator-picker-grid > li {
+    position: relative;
+    aspect-ratio: 1;
+    min-width: 0;
+}
+
+/* "Nothing found" is a sentence, not a photo. */
+.curator-picker-grid > li:only-child:not(:has(button)) {
+    grid-column: 1 / -1;
+    aspect-ratio: auto;
+}
+
+.curator-picker-grid > li > button {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    border-radius: 0.375rem;
+}
+
+.curator-picker-grid > li > button img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.curator-panel-sidebar {
+    flex: none;
+    width: 100%;
+    border-top: 1px solid var(--gray-200);
+    background: var(--gray-50);
+}
+
+.dark .curator-panel-sidebar {
+    border-color: rgba(255, 255, 255, 0.1);
+    background: var(--gray-900);
+}
+
+@media (min-width: 64rem) {
+    .curator-panel-toolbar + div {
+        flex-direction: row;
+        overflow: hidden;
+    }
+
+    .curator-panel-gallery {
+        flex: 1 1 0;
+        overflow-y: auto;
+    }
+
+    .curator-panel-sidebar {
+        width: 20rem;
+        overflow-y: auto;
+        border-top: 0;
+        border-inline-start: 1px solid var(--gray-200);
+    }
+
+    .dark .curator-panel-sidebar {
+        border-color: rgba(255, 255, 255, 0.1);
+    }
+}

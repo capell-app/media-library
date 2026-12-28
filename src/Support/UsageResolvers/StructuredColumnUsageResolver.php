@@ -106,6 +106,40 @@ final class StructuredColumnUsageResolver implements MediaUsageReferenceResolver
     }
 
     /**
+     * The stored rows that reference the media, by table.
+     *
+     * @return array<string, list<int>>
+     */
+    public function rowsUsing(CuratorMedia $media): array
+    {
+        $key = $media->getKey();
+        $path = $media->getAttribute('path');
+
+        if (! is_numeric($key) || (int) $key < 1) {
+            return [];
+        }
+
+        $rows = [];
+        $schema = resolve(RuntimeSchemaState::class);
+
+        foreach ($this->referenceColumns() as [$table, $column]) {
+            if (! $schema->hasColumn($table, 'id')) {
+                continue;
+            }
+
+            foreach ($this->scanRows($table, $column, [(int) $key => is_string($path) ? $path : ''], ['id']) as [$row]) {
+                $id = $row->id ?? null;
+
+                if (is_numeric($id)) {
+                    $rows[$table][(int) $id] = (int) $id;
+                }
+            }
+        }
+
+        return array_map(array_values(...), $rows);
+    }
+
+    /**
      * The Curator media one stored column value references, by the same rules the usage check applies.
      *
      * @return list<int>

@@ -12,7 +12,7 @@ final class SiteScopedMediaUser extends User
     /**
      * @param  list<int>  $siteIds
      */
-    public function __construct(private readonly array $siteIds = [], private readonly bool $global = false)
+    public function __construct(private readonly array $siteIds = [], private readonly bool $global = false, private readonly ?string $withoutPermission = null)
     {
         parent::__construct();
     }
@@ -30,10 +30,19 @@ final class SiteScopedMediaUser extends User
         return collect($this->siteIds);
     }
 
+    public function hasRole(mixed $roles, ?string $guard = null): bool
+    {
+        unset($roles, $guard);
+
+        return false;
+    }
+
     public function checkPermissionTo(mixed $permission, mixed $guardName = null): bool
     {
-        unset($permission, $guardName);
+        unset($guardName);
 
-        return true;
+        // A policy question such as `publish` is not a permission's name, so the policy answers it.
+        return $this->withoutPermission === null
+            || (is_string($permission) && str_contains($permission, ':') && $permission !== $this->withoutPermission);
     }
 }

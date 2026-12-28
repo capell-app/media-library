@@ -10,6 +10,7 @@ use Capell\MediaLibrary\Filament\Pages\Tables\MediaHealthTable;
 use Capell\MediaLibrary\Models\CuratorMedia;
 use Capell\MediaLibrary\Tests\Fixtures\GlobalMediaHealthUser;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Filament\Tables\Columns\TextColumn;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -34,6 +35,15 @@ it('matches media health access to the read permission', function (): void {
 
     expect(MediaHealthPage::canAccess())->toBeTrue();
 });
+
+it('wraps long names and issues, so that the actions of a file stay on the screen', function (string $column): void {
+    $user = $this->createUserWithPermission(MediaLibraryPermission::ViewMediaHealth->value)->assignRole('super_admin');
+    $this->actingAs($user);
+
+    Livewire::test(MediaHealthPage::class)
+        ->assertOk()
+        ->assertTableColumnExists($column, static fn (TextColumn $column): bool => $column->canWrap());
+})->with(['name', 'media_health_issues']);
 
 it('matches media health cleanup visibility to the destructive permission', function (bool $expectedVisible, array $permissionNames): void {
     $user = $this->createUserWithPermission($permissionNames)->assignRole('super_admin');
