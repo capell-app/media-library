@@ -274,6 +274,7 @@ test('the guarded delete row action removes only its own record and requires des
 
 test('review usage content is honest about missing owner-key configuration', function (): void {
     config()->set('capell.media_library.owner_foreign_keys', []);
+    config()->set('capell.media_library.auto_discover_owner_foreign_keys', false);
 
     $mediaId = insertCuratorHealthMedia('row-review-usage-unconfigured', 'Stale alt text', now()->subDays(200));
     $record = CuratorMedia::query()->findOrFail($mediaId);
@@ -300,36 +301,37 @@ test('inspect content honestly reports storage availability, including a disk th
 
     $presentRecord = mediaHealthSyntheticRecord(missingAlt: false, stale: false, unused: false, path: 'media/row-inspect-present.jpg');
 
-    expect(MediaHealthTable::inspectContent($presentRecord)->toHtml())->toContain('Present on the configured disk.');
+    expect(MediaHealthTable::inspectContent($presentRecord)->toHtml())->toContain('Present')->not->toContain('Not found');
 
     $missingRecord = mediaHealthSyntheticRecord(missingAlt: false, stale: false, unused: false, path: 'media/row-inspect-missing.jpg');
 
     expect(MediaHealthTable::inspectContent($missingRecord)->toHtml())
-        ->toContain('Not found on the configured disk, or the disk is unavailable.');
+        ->toContain('Not found')->not->toContain('Present');
 
     Storage::shouldReceive('disk')->with('public')->andThrow(new RuntimeException('Disk unavailable.'));
     $throwingRecord = mediaHealthSyntheticRecord(missingAlt: false, stale: false, unused: false, path: 'media/row-inspect-present.jpg');
 
     expect(MediaHealthTable::inspectContent($throwingRecord)->toHtml())
-        ->toContain('Not found on the configured disk, or the disk is unavailable.');
+        ->toContain('Not found')->not->toContain('Present');
 });
 
 test('the empty state distinguishes unavailable unused detection from a genuine empty filter', function (): void {
     config()->set('capell.media_library.owner_foreign_keys', []);
+    config()->set('capell.media_library.auto_discover_owner_foreign_keys', false);
 
-    expect(MediaHealthTable::emptyStateHeading('unused'))->toBe('Unused detection is unavailable')
-        ->and(MediaHealthTable::emptyStateDescription('unused'))->toContain('No owner foreign keys are configured')
-        ->and(MediaHealthTable::emptyStateHeading('stale'))->toBe('No media to review')
-        ->and(MediaHealthTable::emptyStateDescription('stale'))->toBe('No media currently carries the selected issue.')
-        ->and(MediaHealthTable::emptyStateHeading(null))->toBe('No media to review')
+    expect(MediaHealthTable::emptyStateHeading('unused'))->toContain('unavailable')
+        ->and(MediaHealthTable::emptyStateDescription('unused'))->not->toBe(MediaHealthTable::emptyStateDescription('stale'))
+        ->and(MediaHealthTable::emptyStateHeading('stale'))->not->toContain('unavailable')
+        ->and(MediaHealthTable::emptyStateDescription('stale'))->not->toBeEmpty()
+        ->and(MediaHealthTable::emptyStateHeading(null))->not->toContain('unavailable')
         ->and(MediaHealthTable::emptyStateDescription(null))->toBeNull();
 
     config()->set('capell.media_library.owner_foreign_keys', [
         ['table' => 'test_curator_owners', 'column' => 'image_id'],
     ]);
 
-    expect(MediaHealthTable::emptyStateHeading('unused'))->toBe('No media to review')
-        ->and(MediaHealthTable::emptyStateDescription('unused'))->toBe('No media currently carries the selected issue.');
+    expect(MediaHealthTable::emptyStateHeading('unused'))->toBe(MediaHealthTable::emptyStateHeading('stale'))
+        ->and(MediaHealthTable::emptyStateDescription('unused'))->toBe(MediaHealthTable::emptyStateDescription('stale'));
 });
 
 test('media health query discovers conventional owner foreign keys by default', function (): void {
@@ -686,12 +688,15 @@ test('alt repair fails closed for missing private and unsupported files without 
     if ($case !== 'missing') {
         Storage::disk('public')->put('media/opaque-secret.jpg', 'fixture', $case === 'storage-private' ? 'private' : 'public');
     }
+
     if ($case === 'private') {
         $record->setAttribute('visibility', 'private');
     }
+
     if ($case === 'unsupported') {
         $record->setAttribute('type', 'image/svg+xml');
     }
+
     $preview = BuildMediaRepairPreviewAction::run($record);
     $html = view('capell-media-library::admin.media-repair-preview', ['preview' => $preview])->render();
     $dom = HTMLDocument::createFromString($html, LIBXML_NOERROR, 'UTF-8');

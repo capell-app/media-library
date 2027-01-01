@@ -22,7 +22,7 @@ final class PurgeQuarantinedMediaCommand extends Command
                             {--days= : Retention in days (default: capell.media_library.quarantine_retention_days)}';
 
     /** @var string */
-    protected $description = 'Permanently delete quarantined media (and its files) once the retention period has passed and it is still unused.';
+    protected $description = 'Permanently delete quarantined media (and its files) once the retention period has passed, unless something started to use it since.';
 
     public function handle(): int
     {

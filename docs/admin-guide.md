@@ -8,8 +8,7 @@ This guide is for editors who manage images and files and owners deciding how to
 
 1. Go to **Media**.
 2. Upload your images or files.
-3. Put them into a folder so they are easy to find later.
-4. Repeat for any related files you want grouped together.
+3. Give each file a name that you will find again with the search.
 
 ### How to add alt text to an image
 
@@ -33,15 +32,17 @@ A file that a live page uses can be changed only by somebody who may publish tha
 ### How to pick media while editing a page
 
 1. While editing a page or widget, click an image field.
-2. The media picker opens.
-3. Choose an existing image, or upload a new one, then save the page.
+2. A window opens with the pictures in Media and the files uploaded here before, the newest first.
+3. Choose an existing image with **Use selected**, or upload a new one, then save the page.
+
+A picture chosen from Media is copied for the page, with its description in the main language of the site. Media shows on which pages the picture is used and does not delete it until it is taken off them. When you replace the picture in Media, these pages show the new one, at the same address. If that fails, a message says that they keep the old picture. An uploaded image keeps the name of its file. It does not appear in Media yet.
 
 ![An editor selects media through the picker embedded in a form.](screenshots/curator-media-field-inside-a-form.png)
 
 ### How to review media health
 
 1. Open **System > Site health > Media health**.
-2. Review the table's filename, size, usage count, issue, type, and last-used columns.
+2. Review the table's filename, size, usage count, issue, type, and **Updated** columns.
 3. Filter by **Missing alt text**, **Stale asset**, or **Unused asset** to focus the report.
 
 ![An administrator reviews media health status for stale, missing, or incomplete assets.](screenshots/media-health-page.png)
@@ -51,6 +52,14 @@ A file that a live page uses can be changed only by somebody who may publish tha
 1. On **System > Site health > Media health**, filter the report to the issue you need to resolve.
 2. For missing alt text, use **Edit metadata** on the health row. This requires both global health-view access and the configured media-update permission; a global role alone does not grant this write. Read-only viewers can inspect the row and hand it to an authorised media editor. Use the main Media Library for other metadata or replacements.
 3. If you have destructive access, select confirmed unused records and use **Move unused media to quarantine**. That action hides records that nothing references (owner fields, content graph, rich text and widget settings) and keeps their files for the quarantine period. The scheduled `capell:media-purge-quarantined` command then deletes them for good, and restores any that became used again.
+
+### How to bring a file back from quarantine
+
+1. Open **System > Site health > Media health** and choose **In quarantine** at the top.
+2. Find the file. The list says when each file went there and when it is deleted for good.
+3. Choose **Restore**. The file is back in the library, and pages that still name it show it again.
+
+You need the permission to delete media. A file that is no longer in storage cannot be restored.
 
 ![An administrator scans individual media health rows and their remediation state.](screenshots/media-health-table.png)
 
@@ -80,12 +89,13 @@ A file that a live page uses can be changed only by somebody who may publish tha
 
 ## Troubleshooting for editors
 
-| What you see                             | What it means                                   | What to do                                                                        |
-| ---------------------------------------- | ----------------------------------------------- | --------------------------------------------------------------------------------- |
-| I have two copies of the same image      | A duplicate was uploaded instead of reused      | Search before uploading; review each asset's use before removing an unneeded copy |
-| An image looks wrong after I replaced it | The page is showing a cached version            | Wait a moment, or ask whoever manages caching to clear the page                   |
-| A screen reader skips my image           | It has no alt text                              | Open the image and add **Alt text**                                               |
-| I can't find an image I uploaded         | It is in a different folder, or named unclearly | Search by name, or rename it so it is easier to find                              |
+| What you see                             | What it means                              | What to do                                                                        |
+| ---------------------------------------- | ------------------------------------------ | --------------------------------------------------------------------------------- |
+| I have two copies of the same image      | A duplicate was uploaded instead of reused | Search before uploading; review each asset's use before removing an unneeded copy |
+| An image looks wrong after I replaced it | The page is showing a cached version       | Wait a moment, or ask whoever manages caching to clear the page                   |
+| A screen reader skips my image           | It has no alt text                         | Open the image and add **Alt text**                                               |
+| I can't find an image I uploaded         | It has a name you do not expect            | Search by name, or rename it so it is easier to find                              |
+| There is nowhere to upload a photo       | Your role may not create media             | A custom role needs **Create** under Media; for others use **Reset permissions**  |
 
 ## Upload storage
 

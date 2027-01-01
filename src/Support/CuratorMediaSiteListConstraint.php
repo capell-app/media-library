@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace Capell\MediaLibrary\Support;
 
+use Capell\Core\Models\Media;
+use Capell\Core\Support\Database\RuntimeSchemaState;
 use Capell\Core\Support\Permissions\SiteAccess;
+use Capell\MediaLibrary\Models\CuratorMedia;
 use Closure;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
@@ -17,10 +20,25 @@ use Illuminate\Support\Facades\DB;
  * The rule matches CuratorMediaSiteAccess: an item is listed when it has no site-scoped usage or at least one of its
  * sites is the actor's. The usage is read from the content graph, the owner foreign-key tables and the structured
  * usage index, which attributes media referenced only from layout, block and settings JSON to the record's site.
+ *
+ * A copy of a picture in Media is not judged by its use: whoever sees the picture in Media sees the copy, also while
+ * nothing uses it. When the picture is gone from Media, the copy stays with the site it came from.
  */
 final readonly class CuratorMediaSiteListConstraint
 {
     public function __construct(private CuratorMediaSiteAccess $siteAccess) {}
+
+    /** Whether the update that says where a copy came from has run. */
+    public static function knowsOrigins(): bool
+    {
+        $schema = resolve(RuntimeSchemaState::class);
+        $table = (new CuratorMedia)->getTable();
+
+        return array_all(
+            [CuratorMedia::ORIGIN, CuratorMedia::ORIGIN_SITE, CuratorMedia::ORIGIN_CHECKSUM],
+            static fn (string $column): bool => $schema->hasColumn($table, $column),
+        );
+    }
 
     /**
      * @param  Builder<*>  $query
@@ -37,6 +55,33 @@ final readonly class CuratorMediaSiteListConstraint
             return;
         }
 
+        if (! self::knowsOrigins()) {
+            $this->byUse($query, $allowed);
+
+            return;
+        }
+
+        $origin = $query->qualifyColumn(CuratorMedia::ORIGIN);
+        $seenInMedia = SiteAccess::forActor($actor)->scopeMedia(Media::query()->withTrashed())->select('id');
+
+        $query->where(function (Builder $visible) use ($origin, $seenInMedia, $allowed): void {
+            $visible->where(function (Builder $own) use ($origin, $allowed): void {
+                $own->whereNull($origin);
+                $this->byUse($own, $allowed);
+            })->orWhereIn($origin, $seenInMedia)->orWhere(function (Builder $gone) use ($origin, $allowed): void {
+                $gone->whereNotNull($origin)
+                    ->whereNotIn($origin, Media::query()->withTrashed()->select('id'))
+                    ->whereIn($gone->qualifyColumn(CuratorMedia::ORIGIN_SITE), $allowed);
+            });
+        });
+    }
+
+    /**
+     * @param  Builder<*>  $query
+     * @param  list<int>  $allowed
+     */
+    private function byUse(Builder $query, array $allowed): void
+    {
         $sources = $this->siteAccess->siteUsageSources();
 
         if ($sources === []) {

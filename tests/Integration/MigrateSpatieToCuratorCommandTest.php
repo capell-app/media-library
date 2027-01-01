@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Capell\MediaLibrary\Actions\MigrateSpatieMediaToCuratorAction;
 use Capell\MediaLibrary\Data\MigrateSpatieMediaInput;
 use Capell\MediaLibrary\Tests\Fixtures\TestCuratorOwner;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
@@ -389,3 +390,22 @@ test('command_populates_only_null_fk_columns', function (): void {
     // New owner should now have a non-null image_id.
     expect($ownerWithoutMedia->image_id)->not->toBeNull();
 });
+
+test('migration moves the files of records that are stored under a short model name', function (?string $ownerType): void {
+    $registered = Relation::morphMap();
+    $this->beforeApplicationDestroyed(static function () use ($registered): void {
+        Relation::morphMap($registered, merge: false);
+    });
+    Relation::morphMap(['library_owner' => TestCuratorOwner::class]);
+    seedSpatieFixture(2);
+    DB::table('media')->update(['model_type' => 'library_owner']);
+
+    $result = MigrateSpatieMediaToCuratorAction::run(new MigrateSpatieMediaInput(ownerType: $ownerType));
+
+    expect($result->warnings)->toBe([])
+        ->and($result->ownersUpdated)->toBe(2)
+        ->and(DB::table('test_curator_owners')->whereNull('image_id')->count())->toBe(0);
+})->with([
+    'every owner' => null,
+    'one owner named by its class' => TestCuratorOwner::class,
+]);

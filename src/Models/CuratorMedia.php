@@ -4,17 +4,24 @@ declare(strict_types=1);
 
 namespace Capell\MediaLibrary\Models;
 
+use Awcodes\Curator\Facades\Curator;
+use Awcodes\Curator\Glide\GlideBuilder;
 use Awcodes\Curator\Models\Media as BaseCuratorMedia;
+use Awcodes\Curator\Providers\GlideUrlProvider;
 use Capell\Core\Contracts\Media\MediaContract;
+use Capell\Core\Support\Database\RuntimeSchemaState;
 use Capell\MediaLibrary\Actions\RestrictMediaWriteAction;
 use Capell\MediaLibrary\Actions\SanitizeSvgUploadAction;
 use Capell\MediaLibrary\Jobs\CalculateMediaChecksumJob;
+use Capell\MediaLibrary\Listeners\FollowRemovalAndReturn;
 use Capell\MediaLibrary\Support\CuratorMediaReview;
 use Capell\MediaLibrary\Support\CuratorMediaSiteListScope;
+use Capell\MediaLibrary\Support\MediaUsageReferenceChecker;
 use Capell\MediaLibrary\Support\SvgContentDetector;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 use Override;
 use RuntimeException;
@@ -36,6 +43,53 @@ final class CuratorMedia extends BaseCuratorMedia implements MediaContract
 
     use SoftDeletes;
 
+    /** The number of the picture in Media that this is a copy of. */
+    public const string ORIGIN = 'capell_media_id';
+
+    /** The site of that picture, for the day it is gone from Media. */
+    public const string ORIGIN_SITE = 'capell_media_site_id';
+
+    /** What the file in Media held when it was copied. */
+    public const string ORIGIN_CHECKSUM = 'capell_media_checksum';
+
+    private const string REMOVED_IN_USE = 'capell_removed_in_use_at';
+
+    /** @var list<string> */
+    protected $hidden = [self::ORIGIN, self::ORIGIN_SITE, self::ORIGIN_CHECKSUM];
+
+    private ?string $heldCurations = null;
+
+    #[Override]
+    public function delete(): ?bool
+    {
+        try {
+            return parent::delete();
+        } finally {
+            $this->putBackCapellCurations();
+        }
+    }
+
+    /** Somebody removed it while it was in use, so it goes for good although content still names it. */
+    public function wasRemovedInUse(): bool
+    {
+        return ($this->getAttributes()[self::REMOVED_IN_USE] ?? null) !== null;
+    }
+
+    public function rememberRemovalInUse(): void
+    {
+        /** @var Collection<int, self> $removed */
+        $removed = collect([$this]);
+
+        if (! resolve(RuntimeSchemaState::class)->hasColumn($this->getTable(), self::REMOVED_IN_USE)
+            || resolve(MediaUsageReferenceChecker::class)->referencedMediaIds($removed) === []) {
+            return;
+        }
+
+        self::onlyTrashed()->whereKey($this->getKey())->toBase()->update([self::REMOVED_IN_USE => now()]);
+        $this->setAttribute(self::REMOVED_IN_USE, now());
+        $this->syncOriginalAttribute(self::REMOVED_IN_USE);
+    }
+
     public function getUrl(string $conversion = ''): string
     {
         if ($this->isPrivateMedia()) {
@@ -43,8 +97,8 @@ final class CuratorMedia extends BaseCuratorMedia implements MediaContract
         }
 
         $conversionUrl = match ($conversion) {
-            'thumb', 'thumbnail' => $this->thumbnail_url,
-            'medium' => $this->medium_url,
+            'thumb', 'thumbnail' => $this->croppedUrl(200) ?? $this->thumbnail_url,
+            'medium' => $this->croppedUrl(640) ?? $this->medium_url,
             'large' => $this->large_url,
             default => null,
         };
@@ -60,7 +114,10 @@ final class CuratorMedia extends BaseCuratorMedia implements MediaContract
 
     public function getFullUrl(string $conversion = ''): string
     {
-        return $this->getUrl($conversion);
+        $url = $this->getUrl($conversion);
+
+        // Sized pictures have an address within the site, and a share card or structured data needs a whole one.
+        return $url === '' ? '' : url($url);
     }
 
     /**
@@ -70,11 +127,11 @@ final class CuratorMedia extends BaseCuratorMedia implements MediaContract
     {
         foreach ($conversions as $conversion) {
             if ($this->hasConversion($conversion)) {
-                return $this->getUrl($conversion);
+                return $this->getFullUrl($conversion);
             }
         }
 
-        return $this->getUrl();
+        return $this->getFullUrl();
     }
 
     public function getSrcset(): string
@@ -329,6 +386,37 @@ final class CuratorMedia extends BaseCuratorMedia implements MediaContract
         self::deleting(CuratorMediaReview::refuseUnreviewedChange(...));
         self::restoring(CuratorMediaReview::refuseUnreviewedChange(...));
 
+        self::deleted([FollowRemovalAndReturn::class, 'deleted']);
+        self::restoring(static function (self $media): void {
+            if ($media->wasRemovedInUse()) {
+                $media->setAttribute(self::REMOVED_IN_USE, null);
+            }
+        });
+        self::restored([FollowRemovalAndReturn::class, 'restored']);
+        self::updated([FollowRemovalAndReturn::class, 'updated']);
+
+        // A copy that gets a file of its own follows the picture in Media no longer. This has to come before Curator swaps the file.
+        self::updating(static function (self $media): void {
+            $values = $media->getAttributes();
+            $file = $values['file'] ?? null;
+
+            if ((is_object($file) || (is_array($file) && $file !== [])) && ($values[self::ORIGIN] ?? null) !== null) {
+                $media->setAttribute(self::ORIGIN_CHECKSUM, null);
+            }
+        });
+
+        // Curator's own observer moves or deletes the file first, so an error in it leaves live pages without theirs.
+        self::updating(static function (self $media): void {
+            if ($media->isDirty('name')) {
+                $media->holdCapellCurations(null);
+            }
+        });
+        self::deleting(static fn (self $media) => $media->holdCapellCurations($media->curationsArray()));
+        // Laravel adds Curator's observer once the model has booted; this comes after it. See delete() for the other.
+        self::whenBooted(static function (): void {
+            self::updating(static fn (self $media) => $media->putBackCapellCurations());
+        });
+
         self::created(static function (self $media): void {
             $media->sanitizeStoredSvgInPlace();
             $mediaKey = $media->getKey();
@@ -337,6 +425,31 @@ final class CuratorMedia extends BaseCuratorMedia implements MediaContract
                 dispatch(new CalculateMediaChecksumJob($mediaKey))->afterCommit();
             }
         });
+    }
+
+    /**
+     * The focal point and crop choices are stored as text, because Curator drops entries without a file when it saves
+     * a list. It also walks the list when it renames or removes a picture, and stops with an error at a text. For that
+     * moment it gets something it can read.
+     *
+     * @param  array<int, mixed>|null  $forCurator
+     */
+    private function holdCapellCurations(?array $forCurator): void
+    {
+        $stored = $this->attributes['curations'] ?? null;
+
+        if (is_string($stored) && is_string($this->getAttribute('curations'))) {
+            $this->heldCurations = $stored;
+            $this->setAttribute('curations', $forCurator);
+        }
+    }
+
+    private function putBackCapellCurations(): void
+    {
+        if ($this->heldCurations !== null) {
+            $this->attributes['curations'] = $this->heldCurations;
+            $this->heldCurations = null;
+        }
     }
 
     /**
@@ -386,7 +499,7 @@ final class CuratorMedia extends BaseCuratorMedia implements MediaContract
             (new RestrictMediaWriteAction)->handle(
                 fn (): bool|string => $storageDisk->put($path, $sanitized, $visibility),
             );
-        } catch (Throwable $exception) {
+        } catch (Throwable $throwable) {
             // The blob could not be read or safely sanitised; remove it rather
             // than leave a potentially dangerous SVG in place. When even that
             // fails, fail the create so the unsafe row is never committed.
@@ -397,9 +510,29 @@ final class CuratorMedia extends BaseCuratorMedia implements MediaContract
             }
 
             if (! $deleted) {
-                throw new RuntimeException('An SVG upload could not be sanitised or removed.', previous: $exception);
+                throw new RuntimeException('An SVG upload could not be sanitised or removed.', (int) $throwable->getCode(), previous: $throwable);
             }
         }
+    }
+
+    /**
+     * A square cut around the point the editor chose. Null when none was chosen or the site cuts its pictures with
+     * something other than Curator's own route, so the usual address is right.
+     */
+    private function croppedUrl(int $size): ?string
+    {
+        $focalPoint = $this->getFocalPoint();
+
+        if ($focalPoint === ['x' => 50, 'y' => 50] || ! Curator::getUrlProvider() instanceof GlideUrlProvider) {
+            return null;
+        }
+
+        return GlideBuilder::make()
+            ->width($size)
+            ->height($size)
+            ->format('webp')
+            ->fit(sprintf('crop-%d-%d', $focalPoint['x'], $focalPoint['y']))
+            ->toUrl($this->path);
     }
 
     private function isPrivateMedia(): bool
@@ -485,6 +618,11 @@ final class CuratorMedia extends BaseCuratorMedia implements MediaContract
      */
     private function metadataArray(string $attribute): array
     {
+        // Not every install has each of these columns, and a strict application throws on reading one that is missing.
+        if (! $this->hasAttribute($attribute)) {
+            return [];
+        }
+
         $value = $this->getAttribute($attribute);
 
         if (is_array($value)) {

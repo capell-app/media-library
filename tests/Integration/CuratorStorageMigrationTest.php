@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Awcodes\Curator\Support\MediaScope;
 use Capell\MediaLibrary\Models\CuratorMedia;
 use Capell\MediaLibrary\Tests\Fixtures\TestCuratorOwner;
+use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Facades\Filament;
 use Filament\Panel;
 use Illuminate\Database\Migrations\Migration;
@@ -14,6 +15,10 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
+
+uses(CreatesAdminUser::class);
 
 it('creates usable Curator storage through the package migrations on a fresh install', function (): void {
     expect(Schema::hasTable((new CuratorMedia)->getTable()))->toBeTrue();
@@ -31,6 +36,8 @@ it('lists and assigns uploaded media to the configured tenant relationship on a 
     throw_unless($quarantineMigration instanceof Migration && method_exists($quarantineMigration, 'up'), RuntimeException::class);
     $quarantineMigration->up();
 
+    Role::findOrCreate('super_admin')->givePermissionTo(Permission::findOrCreate('Create:Media'));
+    $this->actingAsAdmin();
     $tenant = TestCuratorOwner::query()->create(['name' => 'Current team']);
     $otherTenant = TestCuratorOwner::query()->create(['name' => 'Other team']);
     $previousPanel = Filament::getCurrentPanel();

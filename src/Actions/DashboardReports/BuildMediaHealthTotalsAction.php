@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace Capell\MediaLibrary\Actions\DashboardReports;
 
-use Capell\MediaLibrary\Data\MediaHealthIssuesData;
 use Capell\MediaLibrary\Data\MediaHealthTotalsData;
-use Capell\MediaLibrary\Models\CuratorMedia;
+use Capell\MediaLibrary\Enums\MediaHealthIssue;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
+use stdClass;
 
 /**
  * Counts how many media records carry each health issue.
@@ -28,20 +30,28 @@ final class BuildMediaHealthTotalsAction
      */
     public function handle(?array $ownerForeignKeys = null, bool $useCache = true): MediaHealthTotalsData
     {
-        /** @var array<string, int> $issueTotals */
-        $issueTotals = MediaHealthTotalsData::empty()->issueTotals;
-        $recordTotal = 0;
+        // Counted by the database in one go: the page asks on every click, and a large library does not fit in memory.
+        $columns = array_map(static fn (MediaHealthIssue $issue): string => $issue->flagColumn(), MediaHealthIssue::all());
+        $counts = DB::query()
+            ->fromSub(BuildMediaHealthQueryAction::run($ownerForeignKeys, $useCache)->toBase(), 'media_health')
+            ->select($columns)
+            ->selectRaw('count(*) as record_total')
+            ->groupBy($columns)
+            ->get();
+        $issueTotals = [];
 
-        BuildMediaHealthQueryAction::run($ownerForeignKeys, $useCache)
-            ->get()
-            ->each(function (CuratorMedia $media) use (&$issueTotals, &$recordTotal): void {
-                $recordTotal++;
+        foreach (MediaHealthIssue::all() as $issue) {
+            $issueTotals[$issue->value] = $this->total($counts->where($issue->flagColumn(), 1));
+        }
 
-                foreach (MediaHealthIssuesData::fromRecord($media)->issues as $issue) {
-                    $issueTotals[$issue->value] = ($issueTotals[$issue->value] ?? 0) + 1;
-                }
-            });
+        return new MediaHealthTotalsData($issueTotals, $this->total($counts));
+    }
 
-        return new MediaHealthTotalsData($issueTotals, $recordTotal);
+    /** @param  Collection<int, stdClass>  $counts */
+    private function total(Collection $counts): int
+    {
+        $total = $counts->sum('record_total');
+
+        return is_numeric($total) ? (int) $total : 0;
     }
 }

@@ -34,6 +34,10 @@ Media Library is an **Available** Capell package in the **Capell Essentials** pr
 - `packages/media-library/database/migrations/2026_11_14_000002_create_curator_structured_usages_table.php`
 - `packages/media-library/database/migrations/2026_11_19_000001_rename_unprefixed_curator_structured_usages_table.php`
 - `packages/media-library/database/migrations/2026_12_06_000001_shorten_prefixed_media_library_index_names.php`
+- `packages/media-library/database/migrations/2026_12_29_000001_add_removed_in_use_to_curator_table.php`
+- `packages/media-library/database/migrations/2026_12_30_000010_index_the_columns_media_library_looks_up.php`
+- `packages/media-library/database/migrations/2026_12_30_000020_index_the_day_a_file_went_to_quarantine.php`
+- `packages/media-library/database/migrations/2026_12_31_000001_add_the_media_picture_a_copy_came_from_to_curator_table.php`
 
 ### Models
 
@@ -44,10 +48,13 @@ Media Library is an **Available** Capell package in the **Capell Essentials** pr
 - `CuratorMultiUploadAction`
 - `CuratorMediaFieldFactory`
 - `CuratorUploader`
+- `SiteAwareCuratorPicker`
 - `MediaHealthPage`
+- `QuarantinedMediaPage`
 - `MediaHealthTable`
 - `CuratorMediaResource`
 - `CuratorMediaForm`
+- `WarnBeforeRemovingUsedMedia`
 
 ### Livewire components
 
@@ -67,11 +74,16 @@ Media Library is an **Available** Capell package in the **Capell Essentials** pr
 
 ### Listeners
 
+- `AskWhoMayUseAChosenFile`
+- `FollowRemovalAndReturn`
+- `RememberTheSiteOfAPicture`
+- `RenewCopiesOfAReplacedPicture`
 - `SyncStructuredMediaUsageOnModelWrite`
 
 ### Actions
 
 - `BuildMediaRepairPreviewAction`
+- `CopyMediaPictureAction`
 - `BuildDuplicateMediaQueryAction`
 - `BuildMediaHealthQueryAction`
 - `BuildMediaHealthTotalsAction`
@@ -87,10 +99,14 @@ Media Library is an **Available** Capell package in the **Capell Essentials** pr
 - `InstallMediaLibraryPackageAction`
 - `MigrateSpatieMediaToCuratorAction`
 - `PurgeQuarantinedMediaAction`
+- `RenewPictureCopiesAction`
+- `RestoreQuarantinedMediaAction`
 - `RestrictMediaWriteAction`
 - `SanitizeSvgUploadAction`
+- `ShowReturnedPicturesAction`
 - `UpdateMediaAltTextAction`
 - `RebuildStructuredMediaUsageAction`
+- `SyncPictureOriginUsesAction`
 - `SyncStructuredMediaUsageAction`
 
 ### Data objects
@@ -103,6 +119,7 @@ Media Library is an **Available** Capell package in the **Capell Essentials** pr
 - `MigrateSpatieMediaInput`
 - `MigrateSpatieMediaResult`
 - `PurgeQuarantinedMediaResult`
+- `RestoreQuarantinedMediaResult`
 
 ### Jobs
 
@@ -149,6 +166,7 @@ Media Library is an **Available** Capell package in the **Capell Essentials** pr
 ### Blade views
 
 - `packages/media-library/resources/views/admin/media-repair-preview.blade.php`
+- `packages/media-library/resources/views/livewire/picture-window.blade.php`
 
 
 ## Data Model
@@ -156,7 +174,7 @@ Media Library is an **Available** Capell package in the **Capell Essentials** pr
 - Required tables: `curator`, `curator_structured_usages`.
 - Models: `CuratorMedia`.
 - Core record references in migrations: `sites via site_id`, `media via media_id`.
-- Migration files: `2026_10_15_000001_create_curator_table.php`, `2026_11_01_000001_add_deleted_at_to_curator_table.php`, `2026_11_14_000001_add_checksum_to_curator_table.php`, `2026_11_14_000002_create_curator_structured_usages_table.php`, `2026_11_19_000001_rename_unprefixed_curator_structured_usages_table.php`, `2026_12_06_000001_shorten_prefixed_media_library_index_names.php`.
+- Migration files: `2026_10_15_000001_create_curator_table.php`, `2026_11_01_000001_add_deleted_at_to_curator_table.php`, `2026_11_14_000001_add_checksum_to_curator_table.php`, `2026_11_14_000002_create_curator_structured_usages_table.php`, `2026_11_19_000001_rename_unprefixed_curator_structured_usages_table.php`, `2026_12_06_000001_shorten_prefixed_media_library_index_names.php`, `2026_12_29_000001_add_removed_in_use_to_curator_table.php`, `2026_12_30_000010_index_the_columns_media_library_looks_up.php`, `2026_12_30_000020_index_the_day_a_file_went_to_quarantine.php`, `2026_12_31_000001_add_the_media_picture_a_copy_came_from_to_curator_table.php`.
 - Migration impact: run host migrations through the package install flow before opening package surfaces.
 - Deletion/retention behaviour: retention is scheduled through `capell:media-purge-quarantined` (daily; declared in the manifest).
 

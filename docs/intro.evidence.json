@@ -23,7 +23,7 @@
         "evidence": ["src/Filament/Pages/Tables/MediaHealthTable.php"]
     },
     {
-        "claim": "You find the page in the Media part of the admin menu, and only the super admin role across all sites can open it.",
+        "claim": "You find the page under **System > Site health**, and only the super admin role across all sites can open it.",
         "evidence": [
             "src/Filament/Pages/MediaHealthPage.php",
             "src/Support/MediaHealthAuthorization.php"
@@ -36,6 +36,10 @@
             "src/Models/CuratorMedia.php",
             "src/Filament/Components/CuratorUploader.php"
         ]
+    },
+    {
+        "claim": "The command does not move the pictures of pages.",
+        "evidence": ["src/Actions/MigrateSpatieMediaToCuratorAction.php"]
     },
     {
         "claim": "From a row you can type alt text in Edit metadata, which needs permission to update media, or move the file to quarantine, which needs the delete permission.",
@@ -56,6 +60,13 @@
             "config/media-library.php",
             "src/Console/PurgeQuarantinedMediaCommand.php",
             "src/Actions/PurgeQuarantinedMediaAction.php"
+        ]
+    },
+    {
+        "claim": "Until then you can restore it from the list of files in quarantine.",
+        "evidence": [
+            "src/Filament/Pages/QuarantinedMediaPage.php",
+            "src/Actions/RestoreQuarantinedMediaAction.php"
         ]
     },
     {

@@ -9,6 +9,7 @@ use Capell\Core\Models\Media as CoreMedia;
 use Capell\Core\Support\Database\RuntimeSchemaState;
 use Capell\Core\Support\TableName;
 use Capell\MediaLibrary\Contracts\MediaUsageReferenceResolver;
+use Capell\MediaLibrary\MediaLibraryServiceProvider;
 use Capell\MediaLibrary\Models\CuratorMedia;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Collection;
@@ -40,6 +41,8 @@ final class ContentGraphUsageResolver implements MediaUsageReferenceResolver
             $found = DB::table($table)
                 ->whereIn('target_type', $this->targetTypes())
                 ->whereIn('target_id', $chunk)
+                // These name a picture in Media, whose number says nothing about a file here.
+                ->where('source_package', '!=', MediaLibraryServiceProvider::$packageName)
                 ->distinct()
                 ->pluck('target_id');
 

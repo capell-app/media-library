@@ -116,7 +116,11 @@ return [
         ['table' => 'layouts', 'column' => 'meta'],
         ['table' => 'layouts', 'column' => 'containers'],
         ['table' => 'layouts', 'column' => 'elements'],
+        ['table' => 'widgets', 'column' => 'meta'],
+        ['table' => 'sections', 'column' => 'meta'],
         ['table' => 'block_templates', 'column' => 'blocks'],
+        // A page's waiting draft: a picture chosen there is in use before the draft is live.
+        ['table' => 'page_drafts', 'column' => 'parts'],
     ],
 
     /*

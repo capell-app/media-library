@@ -44,6 +44,7 @@ final class RebuildStructuredMediaUsageAction
                 ->where('source_table', $table)
                 ->whereNotExists(static fn ($source) => $source->select(DB::raw('1'))->from($table)->whereColumn($table . '.id', $usageTable . '.source_id'))
                 ->delete();
+            resolve(SyncPictureOriginUsesAction::class)->forgetMissing($table);
 
             DB::table($table)->select('id')->where(static function ($query) use ($columns): void {
                 foreach ($columns as $column) {

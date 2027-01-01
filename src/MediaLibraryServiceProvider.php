@@ -8,15 +8,19 @@ use Awcodes\Curator\Actions\MultiUploadAction;
 use Awcodes\Curator\Config\CuratorManager;
 use Awcodes\Curator\Facades\Curator;
 use Awcodes\Curator\Models\Media as BaseCuratorMedia;
+use Awcodes\Curator\Observers\MediaObserver;
 use Awcodes\Curator\Resources\Media\MediaResource as BaseCuratorResource;
 use Awcodes\Curator\Resources\Media\Schemas\MediaForm;
 use Capell\Admin\Facades\CapellAdmin;
 use Capell\Core\Contracts\Media\MediaFieldFactory;
 use Capell\Core\Facades\CapellCore;
+use Capell\Core\Models\Media;
+use Capell\Core\Support\ContentGraph\ContentGraphRegistry;
 use Capell\Core\Support\Database\RuntimeSchemaState;
 use Capell\Core\Support\Packages\RegistersInstalledRuntime;
 use Capell\MediaLibrary\Actions\DashboardReports\DiscoverOwnerForeignKeysAction;
 use Capell\MediaLibrary\Actions\EnsureMediaLibraryPermissionsAction;
+use Capell\MediaLibrary\Actions\Usage\SyncPictureOriginUsesAction;
 use Capell\MediaLibrary\Console\BackfillMediaChecksumsCommand;
 use Capell\MediaLibrary\Console\MigrateSpatieToCuratorCommand;
 use Capell\MediaLibrary\Console\PurgeQuarantinedMediaCommand;
@@ -24,16 +28,25 @@ use Capell\MediaLibrary\Console\RebuildStructuredMediaUsageCommand;
 use Capell\MediaLibrary\Filament\Actions\CuratorMultiUploadAction;
 use Capell\MediaLibrary\Filament\Components\CuratorMediaFieldFactory;
 use Capell\MediaLibrary\Filament\Pages\MediaHealthPage;
+use Capell\MediaLibrary\Filament\Pages\QuarantinedMediaPage;
 use Capell\MediaLibrary\Filament\Resources\CuratorMediaResource;
 use Capell\MediaLibrary\Filament\Schemas\CuratorMediaForm;
+use Capell\MediaLibrary\Filament\Support\WarnBeforeRemovingUsedMedia;
+use Capell\MediaLibrary\Listeners\AskWhoMayUseAChosenFile;
+use Capell\MediaLibrary\Listeners\RememberTheSiteOfAPicture;
+use Capell\MediaLibrary\Listeners\RenewCopiesOfAReplacedPicture;
 use Capell\MediaLibrary\Listeners\SyncStructuredMediaUsageOnModelWrite;
 use Capell\MediaLibrary\Livewire\CuratorPanel;
 use Capell\MediaLibrary\Models\CuratorMedia;
+use Capell\MediaLibrary\Observers\KeepFileUntilRemovedForGood;
 use Capell\MediaLibrary\Policies\CuratorMediaPolicy;
+use Capell\MediaLibrary\Support\ContentGraph\LayoutPictureOriginExtractor;
+use Capell\MediaLibrary\Support\ContentGraph\PagePictureOriginExtractor;
 use Capell\MediaLibrary\Support\CuratorMediaListContext;
 use Capell\MediaLibrary\Support\CuratorMediaReview;
 use Capell\MediaLibrary\Support\CuratorMediaSiteAccess;
 use Capell\MediaLibrary\Support\PictureToken;
+use Filament\Actions\Action;
 use Filament\Support\Assets\Css;
 use Filament\Support\Facades\FilamentAsset;
 use Illuminate\Auth\Events\Authenticated;
@@ -94,6 +107,7 @@ final class MediaLibraryServiceProvider extends ServiceProvider
 
         if (class_exists(CapellAdmin::class)) {
             CapellAdmin::registerExtensionPage(self::$packageName, MediaHealthPage::class);
+            CapellAdmin::registerExtensionPage(self::$packageName, QuarantinedMediaPage::class);
             FilamentAsset::register([Css::make('photo-picker', __DIR__ . '/../resources/css/photo-picker.css')], package: self::$packageName);
         }
 
@@ -109,6 +123,17 @@ final class MediaLibraryServiceProvider extends ServiceProvider
         // Owner foreign keys are discovered from the schema, so a migration invalidates the remembered result.
         Event::listen(MigrationsEnded::class, DiscoverOwnerForeignKeysAction::flush(...));
         $this->app->scoped(SyncStructuredMediaUsageOnModelWrite::class);
+        $this->app->scoped(SyncPictureOriginUsesAction::class);
+        $this->app->scoped(AskWhoMayUseAChosenFile::class);
+        Event::listen('eloquent.deleting: ' . Media::class, [RememberTheSiteOfAPicture::class, 'deleting']);
+        Event::listen('eloquent.updated: ' . Media::class, [RenewCopiesOfAReplacedPicture::class, 'updated']);
+        $this->app->tag([PagePictureOriginExtractor::class, LayoutPictureOriginExtractor::class], ContentGraphRegistry::TAG);
+        Event::listen('cloner::cloning: *', static function (string $event, array $payload): void {
+            resolve(AskWhoMayUseAChosenFile::class)->remember($payload);
+        });
+        Event::listen('eloquent.saving: *', static function (string $event, array $payload): void {
+            resolve(AskWhoMayUseAChosenFile::class)->handle($payload);
+        });
         Event::listen(['eloquent.saved: *', 'eloquent.deleted: *'], static function (string $event, array $payload): void {
             resolve(SyncStructuredMediaUsageOnModelWrite::class)->handle($event, $payload);
         });
@@ -199,6 +224,9 @@ final class MediaLibraryServiceProvider extends ServiceProvider
         // CuratorMedia routes those rows through CuratorMedia's created hook so
         // interactive SVG uploads are sanitized, not just trait-based ones.
         $this->app->bind(BaseCuratorMedia::class, CuratorMedia::class);
+
+        $this->app->bind(MediaObserver::class, KeepFileUntilRemovedForGood::class);
+        Curator::configureDeleteActionsUsing(static fn (Action $action) => WarnBeforeRemovingUsedMedia::apply($action));
 
         $this->app->bind(MediaFieldFactory::class, CuratorMediaFieldFactory::class);
     }

@@ -4,17 +4,30 @@ declare(strict_types=1);
 
 namespace Capell\MediaLibrary\Tests\Fixtures;
 
+use Illuminate\Database\Eloquent\Factories\Factory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User;
 use Illuminate\Support\Collection;
+use Override;
 
 final class SiteScopedMediaUser extends User
 {
+    /** @use HasFactory<Factory<self>> */
+    use HasFactory;
+
     /**
      * @param  list<int>  $siteIds
      */
     public function __construct(private readonly array $siteIds = [], private readonly bool $global = false, private readonly ?string $withoutPermission = null)
     {
         parent::__construct();
+    }
+
+    /** Records say who changed them, and every model needs a short name for that. */
+    #[Override]
+    public function getMorphClass(): string
+    {
+        return 'user';
     }
 
     public function isGlobalAdmin(): bool

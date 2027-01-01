@@ -18,6 +18,8 @@ final class DiscoverOwnerForeignKeysAction
 
     private const string CACHE_KEY = 'capell-media-library:owner-foreign-keys';
 
+    private const string NOTHING_FOUND_CACHE_KEY = 'capell-media-library:no-owner-foreign-keys';
+
     /**
      * Discovery results for this process, keyed by the candidate column list.
      *
@@ -33,6 +35,7 @@ final class DiscoverOwnerForeignKeysAction
     {
         self::$resolved = [];
         Cache::forget(self::CACHE_KEY);
+        Cache::forget(self::NOTHING_FOUND_CACHE_KEY);
     }
 
     /**
@@ -54,6 +57,11 @@ final class DiscoverOwnerForeignKeysAction
 
         $key = hash('xxh128', implode(',', $candidateColumns) . '|' . Schema::getConnection()->getDatabaseName());
 
+        // A report may trust that nothing was found before. A caller that deletes media always looks again.
+        if (! $force && Cache::get(self::NOTHING_FOUND_CACHE_KEY) === $key) {
+            return [];
+        }
+
         if (self::$resolved === []) {
             $stored = Cache::get(self::CACHE_KEY);
 
@@ -69,8 +77,14 @@ final class DiscoverOwnerForeignKeysAction
 
         $discovered = $this->discoverFromSchema(Schema::getConnection()->getSchemaBuilder(), $candidateColumns);
 
-        // An unreadable schema returns [] and must be retried, so only a real discovery is remembered.
-        if ($discovered !== []) {
+        // An unreadable schema returns null and must be retried, so only a real discovery is remembered.
+        if ($discovered === null) {
+            return [];
+        }
+
+        if ($discovered === []) {
+            Cache::put(self::NOTHING_FOUND_CACHE_KEY, $key, now()->addDay());
+        } else {
             self::$resolved[$key] = $discovered;
             Cache::forever(self::CACHE_KEY, self::$resolved);
         }
@@ -80,24 +94,28 @@ final class DiscoverOwnerForeignKeysAction
 
     /**
      * @param  list<string>  $candidateColumns
-     * @return array<int, array{table: string, column: string}>
+     * @return array<int, array{table: string, column: string}>|null Null when it is not known, because the schema could not be read
      */
-    private function discoverFromSchema(Builder $schema, array $candidateColumns): array
+    private function discoverFromSchema(Builder $schema, array $candidateColumns): ?array
     {
         try {
             $tables = $schema->getTableListing(schemaQualified: false);
         } catch (Throwable) {
-            return [];
+            return null;
         }
 
         $ownerForeignKeys = [];
+        $unreadable = false;
 
         foreach ($tables as $table) {
             if (! $this->canInspectTable($table)) {
                 continue;
             }
 
-            foreach ($this->columnsForTable($schema, $table) as $column) {
+            $columns = $this->columnsForTable($schema, $table);
+            $unreadable = $unreadable || $columns === [];
+
+            foreach ($columns as $column) {
                 if (! in_array($column, $candidateColumns, true)) {
                     continue;
                 }
@@ -109,7 +127,8 @@ final class DiscoverOwnerForeignKeysAction
             }
         }
 
-        return $ownerForeignKeys;
+        // A table whose columns could not be read may be the one that uses the media.
+        return $ownerForeignKeys === [] && $unreadable ? null : $ownerForeignKeys;
     }
 
     /**

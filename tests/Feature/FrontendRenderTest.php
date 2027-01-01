@@ -10,8 +10,9 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as AuthenticatableUser;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
-test('CuratorMedia contract methods return expected scalar types', function (): void {
+test('CuratorMedia hands a page the name, place, type and address of the stored picture', function (): void {
     $mediaRow = CuratorMedia::query()->create([
         'disk' => 'public',
         'directory' => 'media',
@@ -29,12 +30,13 @@ test('CuratorMedia contract methods return expected scalar types', function (): 
         'curations' => null,
     ]);
 
-    expect($mediaRow->getName())->toBeString();
-    expect($mediaRow->getPath())->toBeString()->not->toBeEmpty();
-    expect($mediaRow->getMimeType())->toBeString()->not->toBeEmpty();
-    expect($mediaRow->getUrl())->toBeString();
-    expect($mediaRow->hasConversion('thumb'))->toBeBool();
-    expect($mediaRow->hasResponsiveImages())->toBeBool();
+    expect($mediaRow->getName())->toBe('sample')
+        ->and($mediaRow->getPath())->toBe('media/sample.jpg')
+        ->and($mediaRow->getMimeType())->toBe('image/jpeg')
+        ->and($mediaRow->getUrl())->toBe(Storage::disk('public')->url('media/sample.jpg'))
+        ->and($mediaRow->hasConversion('thumb'))->toBeTrue()
+        ->and($mediaRow->hasConversion('poster'))->toBeFalse()
+        ->and($mediaRow->hasResponsiveImages())->toBeTrue();
 });
 
 test('CuratorMedia exposes stored responsive srcset metadata', function (): void {
@@ -101,7 +103,8 @@ test('getFirstMedia returns an object satisfying MediaContract for view componen
 
     $media = $owner->getFirstMedia('image');
 
-    expect($media)->toBeInstanceOf(MediaContract::class);
+    expect($media)->toBeInstanceOf(MediaContract::class)
+        ->and($media?->getPath())->toBe(CuratorMedia::query()->sole()->path);
 });
 
 test('getFirstMedia memoizes repeated collection lookups on the owner instance', function (): void {

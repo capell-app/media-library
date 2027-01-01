@@ -6,6 +6,7 @@ namespace Capell\MediaLibrary\Filament\Components;
 
 use Awcodes\Curator\Components\Forms\Uploader;
 use Capell\MediaLibrary\Actions\RestrictMediaWriteAction;
+use Capell\MediaLibrary\Support\FileNameTurn;
 use Capell\MediaLibrary\Support\VisibilityAwareTemporaryUpload;
 use Closure;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
@@ -31,9 +32,17 @@ final class CuratorUploader
                     return;
                 }
 
-                $uploader->saveUploadedFileUsing(fn (TemporaryUploadedFile $file): mixed => (new RestrictMediaWriteAction)->handle(fn (): mixed => $uploader->evaluate($save, [
-                    'file' => new VisibilityAwareTemporaryUpload($file, $uploader->getVisibility()),
-                ])));
+                $uploader->saveUploadedFileUsing(static function (TemporaryUploadedFile $file) use ($uploader, $save): mixed {
+                    $upload = new VisibilityAwareTemporaryUpload($file, $uploader->getVisibility());
+
+                    // Curator would give the file a random name. It keeps two files of one name apart.
+                    $uploader->preserveFilenames($upload->cleanName() !== '');
+
+                    $write = static fn (): mixed => (new RestrictMediaWriteAction)->handle(static fn (): mixed => $uploader->evaluate($save, ['file' => $upload]));
+
+                    // A random name meets no other.
+                    return $upload->cleanName() === '' ? $write() : FileNameTurn::during($upload->cleanName(), $write);
+                });
             },
             during: $during,
             isImportant: true,

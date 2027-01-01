@@ -22,7 +22,8 @@ use Illuminate\Support\Facades\DB;
  *
  * An administrator who is not global may act on media that is unused (still in the shared library) or used only by
  * content with no site. When any site-scoped usage exists they need access to at least one of those sites, so a
- * site-less reference elsewhere never opens media that another site uses. Usage is memoised per request, because the
+ * site-less reference elsewhere never opens media that another site uses. A copy of a
+ * picture in Media follows that picture instead (see CuratorMediaSiteListConstraint). Usage is memoised per request, because the
  * policy runs for every row of a list.
  */
 final class CuratorMediaSiteAccess
@@ -55,8 +56,15 @@ final class CuratorMediaSiteAccess
 
         $mediaId = $media->getKey();
 
-        if (! is_int($mediaId) && ! (is_string($mediaId) && ctype_digit($mediaId))) {
+        if (! is_int($mediaId) && (! is_string($mediaId) || ! ctype_digit($mediaId))) {
             return false;
+        }
+
+        if ($this->isCopyFromMedia($media)) {
+            $copy = CuratorMedia::query()->withTrashed()->whereKey($mediaId);
+            resolve(CuratorMediaSiteListConstraint::class)->apply($copy, $actor);
+
+            return $copy->exists();
         }
 
         $siteIds = $this->usage((int) $mediaId, $media)['siteIds'];
@@ -72,6 +80,14 @@ final class CuratorMediaSiteAccess
         }
 
         return false;
+    }
+
+    /** Whether a site of this person shows the file already, whoever chose it there. Naming it once more opens nothing. */
+    public function isShownOnOwnSite(Authenticatable $actor, CuratorMedia $media): bool
+    {
+        $access = SiteAccess::forActor($actor);
+
+        return array_any($this->usage((int) $media->id, $media)['siteIds'], static fn (int $siteId): bool => $access->canSiteId($siteId));
     }
 
     /**
@@ -124,6 +140,17 @@ final class CuratorMediaSiteAccess
             Relation::getMorphAlias(CuratorMedia::class),
             Relation::getMorphAlias(BaseCuratorMedia::class),
         ], is_string(...))));
+    }
+
+    /** Asked of the database when the row was read without the column, so that a copy never passes as an ordinary file. */
+    private function isCopyFromMedia(CuratorMedia $media): bool
+    {
+        if (array_key_exists(CuratorMedia::ORIGIN, $media->getAttributes())) {
+            return $media->getAttributes()[CuratorMedia::ORIGIN] !== null;
+        }
+
+        return CuratorMediaSiteListConstraint::knowsOrigins()
+            && CuratorMedia::query()->withTrashed()->whereKey($media->getKey())->whereNotNull(CuratorMedia::ORIGIN)->exists();
     }
 
     /**

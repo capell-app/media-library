@@ -32,7 +32,7 @@ test('the duplicates report groups on the stored checksum without reading any bl
     $unique = checksumMedia('unique', 'other bytes');
 
     foreach ([$first, $second, $unique] as $id) {
-        CalculateMediaChecksumJob::dispatchSync($id);
+        dispatch_sync(new CalculateMediaChecksumJob($id));
     }
 
     // Deleting the blobs proves the report no longer streams files.
@@ -102,4 +102,27 @@ test('the quarantine purge runs on the daily schedule', function (): void {
     $commands = collect(resolve(Schedule::class)->events())->pluck('command')->implode("\n");
 
     expect($commands)->toContain('capell:media-purge-quarantined');
+});
+
+test('a report remembers that no table names a file, and a deletion always looks again', function (): void {
+    config()->set('capell.media_library.auto_discover_owner_foreign_keys', true);
+    config()->set('capell.media_library.owner_foreign_key_columns', ['no_such_column']);
+    DiscoverOwnerForeignKeysAction::flush();
+    expect(DiscoverOwnerForeignKeysAction::run())->toBe([]);
+
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+    DiscoverOwnerForeignKeysAction::run();
+    $forAReport = DB::getQueryLog();
+    DiscoverOwnerForeignKeysAction::run(force: true);
+    $forADeletion = DB::getQueryLog();
+    DB::flushQueryLog();
+    event(new MigrationsEnded('up'));
+    DiscoverOwnerForeignKeysAction::run();
+    $afterMigration = DB::getQueryLog();
+    DB::disableQueryLog();
+
+    expect($forAReport)->toBe([])
+        ->and($forADeletion)->not->toBe([])
+        ->and($afterMigration)->not->toBe([]);
 });

@@ -7,6 +7,7 @@ namespace Capell\MediaLibrary\Actions;
 use Capell\MediaLibrary\Data\MigrateSpatieMediaInput;
 use Capell\MediaLibrary\Data\MigrateSpatieMediaResult;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -72,7 +73,10 @@ final class MigrateSpatieMediaToCuratorAction
         }
 
         if ($input->ownerType !== null) {
-            $query->where('model_type', $input->ownerType);
+            // Stored under the short name of the model, such as "page", or under its class where it has none.
+            $query->whereIn('model_type', is_a($input->ownerType, Model::class, true)
+                ? array_unique([$input->ownerType, Relation::getMorphAlias($input->ownerType)])
+                : [$input->ownerType]);
         }
 
         $query->orderBy('id')->chunkById($input->chunkSize, function (iterable $rows) use (
@@ -298,6 +302,8 @@ final class MigrateSpatieMediaToCuratorAction
      */
     private function resolveOwnerTable(string $modelType, int $rowId, array &$warnings): ?string
     {
+        $modelType = Relation::getMorphedModel($modelType) ?? $modelType;
+
         if (! is_a($modelType, Model::class, true)) {
             $warnings[] = sprintf(
                 'Row id=%d: model class "%s" is not an Eloquent model — skipped.',

@@ -12,14 +12,25 @@ use Capell\MediaLibrary\Models\CuratorMedia;
 use Capell\MediaLibrary\Tests\Fixtures\PageMediaPickerForm;
 use Capell\MediaLibrary\Tests\Fixtures\SiteScopedMediaUser;
 use Capell\MediaLibrary\Tests\Fixtures\TestCuratorOwner;
+use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Actions\Action;
 use Filament\Actions\Testing\TestAction;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
+
+uses(CreatesAdminUser::class);
+
+beforeEach(function (): void {
+    Role::findOrCreate('super_admin')->givePermissionTo(Permission::findOrCreate('Create:Media'));
+    $this->actingAsAdmin();
+});
 
 it('opens the page image picker with its real validation rules and lists existing media', function (): void {
     $owner = TestCuratorOwner::query()->create(['name' => 'Uploader']);
@@ -283,7 +294,10 @@ it('keeps a saved reference and lists shared media once an accessible site uses 
         ->set('search', 'shared')
         ->assertSet('files', []);
 
+    // Somebody who works on both sites chose it.
+    Auth::forgetUser();
     $page->update(['meta' => ['image_id' => $media->getKey()]]);
+    $this->actingAs(new SiteScopedMediaUser([$page->site_id]));
 
     $form = Livewire::test(PageMediaPickerForm::class, ['record' => $page]);
     $picker = pageMediaPickerField($form->instance());
@@ -297,6 +311,63 @@ it('keeps a saved reference and lists shared media once an accessible site uses 
     expect(array_column($state, 'id'))->toBe([$media->getKey()])
         ->and(data_get($page->refresh()->meta, 'image_id'))->toBe($media->getKey());
 });
+
+it('takes what the window to choose from offers, and keeps what the page already has', function (): void {
+    $owner = TestCuratorOwner::query()->create(['name' => 'Uploader']);
+    [$offered, $elsewhere] = array_map(static fn (string $name) => $owner->addMediaFromUploadedFile(UploadedFile::fake()->image($name), 'image'), ['offered.jpg', 'elsewhere.jpg']);
+    throw_unless($offered instanceof CuratorMedia && $elsewhere instanceof CuratorMedia, RuntimeException::class);
+    Page::factory()->create(['meta' => ['image_id' => $elsewhere->getKey()]]);
+    $page = Page::factory()->create();
+    Relation::morphMap(['media-picker-user' => SiteScopedMediaUser::class]);
+    $this->actingAs(new SiteScopedMediaUser([$page->site_id]));
+
+    $form = Livewire::test(PageMediaPickerForm::class, ['record' => $page]);
+    $form->set('data.meta.image_id', [$elsewhere->refresh()->toArray()])->call('save')->assertHasErrors('data.meta.image_id');
+    expect(data_get($page->refresh()->meta, 'image_id'))->toBeNull();
+
+    $form->set('data.meta.image_id', [$offered->refresh()->toArray()])->call('save')->assertHasNoErrors();
+    expect(data_get($page->refresh()->meta, 'image_id'))->toBe($offered->getKey());
+
+    // Somebody of the other site put it there; whoever saves the page now leaves it.
+    Page::withoutEvents(static fn (): bool => $page->update(['meta' => ['image_id' => $elsewhere->getKey()]]));
+    Livewire::test(PageMediaPickerForm::class, ['record' => $page])->call('save')->assertHasNoErrors();
+    expect(data_get($page->refresh()->meta, 'image_id'))->toBe($elsewhere->getKey());
+});
+
+it('takes a file from the sites of the person', function (string $way): void {
+    $owner = TestCuratorOwner::query()->create(['name' => 'Uploader']);
+    $media = $owner->addMediaFromUploadedFile(UploadedFile::fake()->image('another-site.jpg'), 'image');
+    throw_unless($media instanceof CuratorMedia, RuntimeException::class);
+    $otherPage = Page::factory()->create();
+    DB::table(TableName::resolve('content_graph_edges'))->insert([
+        'source_type' => 'page', 'source_id' => $otherPage->getKey(), 'target_type' => CuratorMedia::class, 'target_id' => $media->getKey(),
+        'kind' => 'uses_media', 'strength' => 'weak', 'source_package' => 'test', 'site_id' => $otherPage->site_id,
+        'created_at' => now(), 'updated_at' => now(),
+    ]);
+    $page = Page::factory()->create();
+    Relation::morphMap(['media-picker-user' => SiteScopedMediaUser::class]);
+    $this->actingAs(new SiteScopedMediaUser([$page->site_id]));
+    $form = Livewire::test(PageMediaPickerForm::class, ['record' => $page]);
+    $picker = pageMediaPickerField($form->instance());
+
+    if ($way === 'window') {
+        Livewire::test('curator-panel', ['settings' => pageMediaPickerSettings($picker)])
+            ->set('selected', [['id' => $media->getKey()]])
+            ->callAction('insertMedia')
+            ->assertDispatched('insert-media', static fn (string $event, array $parameters): bool => data_get($parameters[0], 'media') === []);
+    }
+
+    if ($way === 'field') {
+        $form->call('callSchemaComponentMethod', $picker->getKey(), 'updateState', [['statePath' => $picker->getStatePath(), 'media' => [['id' => $media->getKey()]]]]);
+        expect($form->get('data.meta.image_id'))->toBeEmpty();
+    }
+
+    if ($way === 'save') {
+        $form->set('data.meta.image_id', [$media->refresh()->toArray()])->call('save')->assertHasErrors('data.meta.image_id');
+    }
+
+    expect(data_get($page->refresh()->meta, 'image_id'))->toBeNull();
+})->with(['window', 'field', 'save']);
 
 it('stores picker uploads on the environment Curator disk', function (): void {
     $environmentDisk = getenv('CURATOR_DEFAULT_DISK');

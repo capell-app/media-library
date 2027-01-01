@@ -39,6 +39,14 @@
             "permission": "View:MediaHealthPage"
         },
         {
+            "type": "admin-page",
+            "label": "Quarantined media",
+            "class": "Capell\\MediaLibrary\\Manifest\\MediaHealthPageContribution",
+            "pageClass": "Capell\\MediaLibrary\\Filament\\Pages\\QuarantinedMediaPage",
+            "labelKey": "capell-media-library::package.quarantine.title",
+            "permission": "Delete:MediaHealthPage"
+        },
+        {
             "type": "model",
             "class": "Capell\\MediaLibrary\\Manifest\\CuratorMediaModelContribution",
             "modelClass": "Capell\\MediaLibrary\\Models\\CuratorMedia"
@@ -175,7 +183,7 @@
     },
     "marketplace": {
         "summary": "See which images need alt text and which files nothing uses, and set unused ones aside before anything is deleted.",
-        "description": "The Media Health page lists files missing alt text, files nothing uses and files not updated for 90 days, with each one's name, size and use count. From a row you can edit the alt text or quarantine an unused file, and one button quarantines all unused media. A command moves a Spatie Media Library install onto Curator. Builds on Curator.",
+        "description": "The Media Health page lists files missing alt text, files nothing uses and files not updated for 90 days, with each one's name, size and use count. From a row you can edit the alt text or quarantine an unused file, and one button quarantines all unused media. Files in quarantine have a list of their own, where you can restore them. A command copies Spatie Media Library records into Curator. It does not move the pictures of pages. Builds on Curator.",
         "problem": "I don't know which images are missing alt text or never used, and I'm wary of deleting files without knowing.",
         "outcome": "One list shows what needs alt text and what nothing uses, and unused files go to quarantine before they are deleted.",
         "faq": [
@@ -185,14 +193,19 @@
             },
             {
                 "question": "Does quarantine delete a file?",
-                "answer": "Not straight away. Quarantine hides a file from the library and keeps it stored for 30 days by default. After that a daily background job deletes it for good if nothing has started using it."
+                "answer": "Not straight away. Quarantine hides a file from the library and keeps it stored for 30 days by default. Until then you can restore it from the list of quarantined files. After that a daily background job deletes it for good if nothing has started using it."
             },
             {
                 "question": "Can I bring in files from Spatie Media Library?",
-                "answer": "Yes. Developers get a command that copies Spatie Media Library records into Curator and leaves the source files where they are."
+                "answer": "Yes. Developers get a command that copies Spatie Media Library records into Curator and leaves the source files where they are. It fills models that have a picture column of their own. It does not move the pictures of pages, so choose those again in the page editor."
             }
         ],
         "screenshots": [
+            {
+                "path": "docs/screenshots/media-library-close-up.webp",
+                "alt": "Media list with file size, usage count and issues such as Missing alt text and Stale asset.",
+                "caption": "Find pictures without alt text and files that nobody has looked at for a while."
+            },
             {
                 "path": "docs/screenshots/media-health-page.png",
                 "alt": "Media health page listing three images with size, usage count and issue tags such as Missing alt text and Unused asset.",

@@ -6,6 +6,7 @@ namespace Capell\MediaLibrary\Support;
 
 use Capell\MediaLibrary\Actions\RestrictMediaWriteAction;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Override;
 use RuntimeException;
@@ -13,11 +14,28 @@ use RuntimeException;
 /** Carries the field's visibility into Curator's non-SVG storage call. */
 final class VisibilityAwareTemporaryUpload extends TemporaryUploadedFile
 {
+    private const int LONGEST_NAME = 100;
+
     public function __construct(TemporaryUploadedFile $file, private readonly string $visibility)
     {
         $disk = $file->disk;
         throw_unless(is_string($disk), RuntimeException::class);
         parent::__construct($file->getFilename(), $disk);
+    }
+
+    /** The person's own name for the file, fit for an address; empty when nothing of it can be kept. */
+    public function cleanName(): string
+    {
+        return trim(Str::limit(Str::slug(pathinfo(parent::getClientOriginalName(), PATHINFO_FILENAME)), self::LONGEST_NAME, ''), '-');
+    }
+
+    /** A very long name is cut, so that the address fits in its column. */
+    #[Override]
+    public function getClientOriginalName(): string
+    {
+        $name = parent::getClientOriginalName();
+
+        return strlen($name) <= self::LONGEST_NAME ? $name : $this->cleanName() . '.' . pathinfo($name, PATHINFO_EXTENSION);
     }
 
     /**

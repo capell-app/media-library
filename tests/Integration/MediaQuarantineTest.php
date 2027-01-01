@@ -2,7 +2,10 @@
 
 declare(strict_types=1);
 
+use Capell\Core\Models\Page;
+use Capell\Core\Models\PageDraft;
 use Capell\Core\Support\TableName;
+use Capell\MediaLibrary\Actions\DashboardReports\BuildOrphanMediaQueryAction;
 use Capell\MediaLibrary\Actions\DashboardReports\DeleteOrphanMediaRecordsAction;
 use Capell\MediaLibrary\Actions\PurgeQuarantinedMediaAction;
 use Capell\MediaLibrary\Enums\MediaLibraryPermission;
@@ -12,6 +15,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 beforeEach(function (): void {
     Cache::flush();
@@ -99,6 +103,36 @@ test('media used in rich text is not quarantined', function (): void {
     expect(quarantineRun($byPath))->toBe(0)
         ->and(quarantineRun($byAttribute))->toBe(0)
         ->and(CuratorMedia::onlyTrashed()->count())->toBe(0);
+});
+
+function quarantineDraftWith(int $id): void
+{
+    $page = Page::factory()->withTranslations()->create();
+
+    PageDraft::query()->create([
+        'site_id' => $page->site_id, 'record_type' => $page->getMorphClass(), 'record_id' => $page->getKey(), 'revision' => (string) Str::uuid(),
+        'parts' => ['form' => ['meta' => ['image_id' => $id]]], 'saved_at' => now(),
+    ]);
+}
+
+test('media chosen only in the waiting draft of a page is in use, and is not quarantined', function (): void {
+    $id = quarantineMedia('draft-only');
+    $spare = quarantineMedia('nowhere');
+    quarantineDraftWith($id);
+
+    expect(BuildOrphanMediaQueryAction::run(null, false)->pluck('curator.id')->all())->toBe([$spare])
+        ->and(quarantineRun($id))->toBe(0)
+        ->and(quarantineIsQuarantined($id))->toBeFalse();
+});
+
+test('purge gives a file back that a waiting draft shows', function (): void {
+    $id = quarantineMedia('draft-later');
+    quarantineRun($id);
+    DB::table('curator')->where('id', $id)->update(['deleted_at' => now()->subDays(60)]);
+    quarantineDraftWith($id);
+
+    expect(PurgeQuarantinedMediaAction::run()->restoredIds)->toBe([$id])
+        ->and(Storage::disk('public')->exists('media/draft-later.jpg'))->toBeTrue();
 });
 
 test('unused media is quarantined and its blob stays intact', function (): void {

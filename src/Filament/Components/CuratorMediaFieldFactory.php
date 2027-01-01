@@ -6,6 +6,7 @@ namespace Capell\MediaLibrary\Filament\Components;
 
 use Awcodes\Curator\Components\Forms\CuratorPicker;
 use Capell\Core\Contracts\Media\MediaFieldFactory;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use Override;
 
@@ -18,12 +19,39 @@ use Override;
 final class CuratorMediaFieldFactory implements MediaFieldFactory
 {
     #[Override]
-    public function make(string $name): CuratorPicker
+    public function make(string $name): SiteAwareCuratorPicker
     {
-        return CuratorPicker::make($this->resolveFieldName($name))
+        return SiteAwareCuratorPicker::make($this->resolveFieldName($name))
             ->acceptedFileTypes($this->allowedMimeTypes())
             ->maxSize($this->maxUploadKilobytes())
-            ->dehydrated(fn (mixed $state): bool => filled($state));
+            ->dehydrated(static fn (mixed $state, CuratorPicker $component): bool => filled($state) || self::hasStoredChoice($component));
+    }
+
+    /**
+     * Whether the record names a picture where this field is stored. An empty field is then saved as empty: some forms
+     * keep every setting that they are not sent, and would keep a picture that was taken away. A record without one gets
+     * no empty setting, nor a value for a column that it does not have.
+     */
+    private static function hasStoredChoice(CuratorPicker $component): bool
+    {
+        $record = $component->getRecord();
+
+        if (! $record instanceof Model) {
+            return false;
+        }
+
+        // The path starts with the form's own names, such as `data` or a window's, before the attribute.
+        $path = explode('.', (string) $component->getStatePath());
+
+        while ($path !== []) {
+            $attribute = array_shift($path);
+
+            if (array_key_exists($attribute, $record->getAttributes()) && filled(data_get($record->getAttribute($attribute), $path === [] ? null : $path))) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

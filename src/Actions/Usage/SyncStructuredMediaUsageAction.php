@@ -86,5 +86,7 @@ final class SyncStructuredMediaUsageAction
                 'updated_at' => $now,
             ], array_values($mediaIds)));
         });
+
+        SyncPictureOriginUsesAction::run($table, $id);
     }
 }

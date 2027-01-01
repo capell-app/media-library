@@ -5,9 +5,9 @@
         "default": {
             "source": {
                 "ref": "HEAD",
-                "commit": "0d9ac79026881affdc72fc302a36eeede50ade70",
+                "commit": "65938028de9dfdfec1563467c24cada21ed760b7",
                 "providers": {
-                    "MediaLibraryServiceProvider.php": "b8aa78202680e446dfbcb056c8aeb5b77f697cea71885b543f84c330d9cc02ad",
+                    "MediaLibraryServiceProvider.php": "8b74c5b1d3892687210d00c9a766a7a93c92c2de93b7a169282a50cc11cbbd6f",
                     "Providers/MigrationMetadataServiceProvider.php": "a3acf58b7a8f5c4a398bbf37f0c99d0f4bd3c3172fef1e6a457faf7d46b610af"
                 },
                 "configure": null
@@ -21,6 +21,18 @@
                             "class": "Capell\\MediaLibrary\\Filament\\Pages\\MediaHealthPage",
                             "group": null,
                             "key": "Capell\\MediaLibrary\\Filament\\Pages\\MediaHealthPage",
+                            "name": "default",
+                            "position": null,
+                            "tag": null,
+                            "type": "page"
+                        }
+                    ],
+                    [
+                        "Capell\\Admin\\Data\\AdminSurfaceContributionData",
+                        {
+                            "class": "Capell\\MediaLibrary\\Filament\\Pages\\QuarantinedMediaPage",
+                            "group": null,
+                            "key": "Capell\\MediaLibrary\\Filament\\Pages\\QuarantinedMediaPage",
                             "name": "default",
                             "position": null,
                             "tag": null,
@@ -59,6 +71,17 @@
                         ],
                         "shared": false
                     },
+                    "Awcodes\\Curator\\Observers\\MediaObserver": {
+                        "concrete": [
+                            "<vendor>/laravel/framework/src/Illuminate/Container/Container.php",
+                            "Illuminate\\Container\\Container( $container,  $parameters): bound=Illuminate\\Foundation\\Application",
+                            {
+                                "abstract": "Awcodes\\Curator\\Observers\\MediaObserver",
+                                "concrete": "Capell\\MediaLibrary\\Observers\\KeepFileUntilRemovedForGood"
+                            }
+                        ],
+                        "shared": false
+                    },
                     "Capell\\Core\\Contracts\\Media\\MediaFieldFactory": {
                         "concrete": [
                             "<vendor>/laravel/framework/src/Illuminate/Container/Container.php",
@@ -69,6 +92,28 @@
                             }
                         ],
                         "shared": false
+                    },
+                    "Capell\\MediaLibrary\\Actions\\Usage\\SyncPictureOriginUsesAction": {
+                        "concrete": [
+                            "<vendor>/laravel/framework/src/Illuminate/Container/Container.php",
+                            "Illuminate\\Container\\Container( $container,  $parameters): bound=Illuminate\\Foundation\\Application",
+                            {
+                                "abstract": "Capell\\MediaLibrary\\Actions\\Usage\\SyncPictureOriginUsesAction",
+                                "concrete": "Capell\\MediaLibrary\\Actions\\Usage\\SyncPictureOriginUsesAction"
+                            }
+                        ],
+                        "shared": true
+                    },
+                    "Capell\\MediaLibrary\\Listeners\\AskWhoMayUseAChosenFile": {
+                        "concrete": [
+                            "<vendor>/laravel/framework/src/Illuminate/Container/Container.php",
+                            "Illuminate\\Container\\Container( $container,  $parameters): bound=Illuminate\\Foundation\\Application",
+                            {
+                                "abstract": "Capell\\MediaLibrary\\Listeners\\AskWhoMayUseAChosenFile",
+                                "concrete": "Capell\\MediaLibrary\\Listeners\\AskWhoMayUseAChosenFile"
+                            }
+                        ],
+                        "shared": true
                     },
                     "Capell\\MediaLibrary\\Listeners\\SyncStructuredMediaUsageOnModelWrite": {
                         "concrete": [
@@ -197,8 +242,20 @@
                                 "table": "layouts"
                             },
                             {
+                                "column": "meta",
+                                "table": "widgets"
+                            },
+                            {
+                                "column": "meta",
+                                "table": "sections"
+                            },
+                            {
                                 "column": "blocks",
                                 "table": "block_templates"
+                            },
+                            {
+                                "column": "parts",
+                                "table": "page_drafts"
                             }
                         ],
                         "usage_reference_resolvers": [
@@ -258,6 +315,9 @@
                     "capell.media_library.structured_reference_columns.1",
                     "capell.media_library.structured_reference_columns.1.column",
                     "capell.media_library.structured_reference_columns.1.table",
+                    "capell.media_library.structured_reference_columns.10",
+                    "capell.media_library.structured_reference_columns.10.column",
+                    "capell.media_library.structured_reference_columns.10.table",
                     "capell.media_library.structured_reference_columns.2",
                     "capell.media_library.structured_reference_columns.2.column",
                     "capell.media_library.structured_reference_columns.2.table",
@@ -276,6 +336,12 @@
                     "capell.media_library.structured_reference_columns.7",
                     "capell.media_library.structured_reference_columns.7.column",
                     "capell.media_library.structured_reference_columns.7.table",
+                    "capell.media_library.structured_reference_columns.8",
+                    "capell.media_library.structured_reference_columns.8.column",
+                    "capell.media_library.structured_reference_columns.8.table",
+                    "capell.media_library.structured_reference_columns.9",
+                    "capell.media_library.structured_reference_columns.9.column",
+                    "capell.media_library.structured_reference_columns.9.table",
                     "capell.media_library.usage_reference_resolvers",
                     "capell.media_library.usage_reference_resolvers.0",
                     "capell.media_library.usage_reference_resolvers.1",
@@ -302,7 +368,7 @@
                     "Illuminate\\Database\\Events\\MigrationsEnded": [
                         [
                             "<package>/src/Actions/DashboardReports/DiscoverOwnerForeignKeysAction.php",
-                            "static Capell\\MediaLibrary\\Actions\\DashboardReports\\DiscoverOwnerForeignKeysAction::flush():void source=d762223992ba40ce0602a8f80ff1fd5d",
+                            "static Capell\\MediaLibrary\\Actions\\DashboardReports\\DiscoverOwnerForeignKeysAction::flush():void source=3e1189241a1662f40f0626ffb325362a",
                             []
                         ]
                     ],
@@ -317,17 +383,36 @@
                         "Awcodes\\Curator\\Observers\\MediaObserver@creating"
                     ],
                     "eloquent.deleted: Capell\\MediaLibrary\\Models\\CuratorMedia": [
+                        [
+                            "Capell\\MediaLibrary\\Listeners\\FollowRemovalAndReturn",
+                            "deleted"
+                        ],
                         "Awcodes\\Curator\\Observers\\MediaObserver@deleted",
                         "Capell\\Frontend\\Support\\Cache\\FrontendCacheInvalidationObserver@deleted"
+                    ],
+                    "eloquent.deleting: Capell\\Core\\Models\\Media": [
+                        [
+                            "Capell\\MediaLibrary\\Listeners\\RememberTheSiteOfAPicture",
+                            "deleting"
+                        ]
                     ],
                     "eloquent.deleting: Capell\\MediaLibrary\\Models\\CuratorMedia": [
                         [
                             "<package>/src/Support/CuratorMediaReview.php",
                             "static Capell\\MediaLibrary\\Support\\CuratorMediaReview::refuseUnreviewedChange(Capell\\MediaLibrary\\Models\\CuratorMedia $media):void source=c5b613c3cb121c3f0481e9089907eaf3",
                             []
+                        ],
+                        [
+                            "<package>/src/Models/CuratorMedia.php",
+                            "static Capell\\MediaLibrary\\Models\\CuratorMedia(self $media): source=7e435c7529341aeaebf234f92ac17f09",
+                            []
                         ]
                     ],
                     "eloquent.restored: Capell\\MediaLibrary\\Models\\CuratorMedia": [
+                        [
+                            "Capell\\MediaLibrary\\Listeners\\FollowRemovalAndReturn",
+                            "restored"
+                        ],
                         "Capell\\Frontend\\Support\\Cache\\FrontendCacheInvalidationObserver@restored"
                     ],
                     "eloquent.restoring: Capell\\MediaLibrary\\Models\\CuratorMedia": [
@@ -335,10 +420,27 @@
                             "<package>/src/Support/CuratorMediaReview.php",
                             "static Capell\\MediaLibrary\\Support\\CuratorMediaReview::refuseUnreviewedChange(Capell\\MediaLibrary\\Models\\CuratorMedia $media):void source=c5b613c3cb121c3f0481e9089907eaf3",
                             []
+                        ],
+                        [
+                            "<package>/src/Models/CuratorMedia.php",
+                            "static Capell\\MediaLibrary\\Models\\CuratorMedia(self $media):void source=70ef0e24736a94116b3374573c54d608",
+                            []
                         ]
                     ],
                     "eloquent.saved: Capell\\MediaLibrary\\Models\\CuratorMedia": [
                         "Capell\\Frontend\\Support\\Cache\\FrontendCacheInvalidationObserver@saved"
+                    ],
+                    "eloquent.updated: Capell\\Core\\Models\\Media": [
+                        [
+                            "Capell\\MediaLibrary\\Listeners\\RenewCopiesOfAReplacedPicture",
+                            "updated"
+                        ]
+                    ],
+                    "eloquent.updated: Capell\\MediaLibrary\\Models\\CuratorMedia": [
+                        [
+                            "Capell\\MediaLibrary\\Listeners\\FollowRemovalAndReturn",
+                            "updated"
+                        ]
                     ],
                     "eloquent.updating: Capell\\MediaLibrary\\Models\\CuratorMedia": [
                         [
@@ -346,7 +448,22 @@
                             "static Capell\\MediaLibrary\\Support\\CuratorMediaReview::refuseUnreviewedChange(Capell\\MediaLibrary\\Models\\CuratorMedia $media):void source=c5b613c3cb121c3f0481e9089907eaf3",
                             []
                         ],
-                        "Awcodes\\Curator\\Observers\\MediaObserver@updating"
+                        [
+                            "<package>/src/Models/CuratorMedia.php",
+                            "static Capell\\MediaLibrary\\Models\\CuratorMedia(self $media):void source=e7613774d9d11da3d1c48fa62a9cc73d",
+                            []
+                        ],
+                        [
+                            "<package>/src/Models/CuratorMedia.php",
+                            "static Capell\\MediaLibrary\\Models\\CuratorMedia(self $media):void source=8c6569df8d724be3fb028d5594fb194e",
+                            []
+                        ],
+                        "Awcodes\\Curator\\Observers\\MediaObserver@updating",
+                        [
+                            "<package>/src/Models/CuratorMedia.php",
+                            "static Capell\\MediaLibrary\\Models\\CuratorMedia(self $media): source=a77f71efd59da55eec941ac2ac96eebb",
+                            []
+                        ]
                     ]
                 },
                 "listeners-positions": {
@@ -366,8 +483,28 @@
                             ],
                             "entry": [
                                 "<package>/src/Actions/DashboardReports/DiscoverOwnerForeignKeysAction.php",
-                                "static Capell\\MediaLibrary\\Actions\\DashboardReports\\DiscoverOwnerForeignKeysAction::flush():void source=d762223992ba40ce0602a8f80ff1fd5d",
+                                "static Capell\\MediaLibrary\\Actions\\DashboardReports\\DiscoverOwnerForeignKeysAction::flush():void source=3e1189241a1662f40f0626ffb325362a",
                                 []
+                            ]
+                        }
+                    ],
+                    "eloquent.deleting: Capell\\Core\\Models\\Media": [
+                        {
+                            "after": null,
+                            "before": "Capell\\Core\\Observers\\MediaReviewObserver@deleting",
+                            "entry": [
+                                "Capell\\MediaLibrary\\Listeners\\RememberTheSiteOfAPicture",
+                                "deleting"
+                            ]
+                        }
+                    ],
+                    "eloquent.updated: Capell\\Core\\Models\\Media": [
+                        {
+                            "after": null,
+                            "before": "Capell\\Core\\Observers\\VideoPosterObserver@updated",
+                            "entry": [
+                                "Capell\\MediaLibrary\\Listeners\\RenewCopiesOfAReplacedPicture",
+                                "updated"
                             ]
                         }
                     ]
@@ -417,6 +554,14 @@
                         "Capell\\Admin\\Support\\CapellAdminManager",
                         "admin",
                         "context"
+                    ],
+                    [
+                        "admin-page",
+                        "extension-page:capell-app/media-library:Capell\\MediaLibrary\\Filament\\Pages\\QuarantinedMediaPage",
+                        "Capell\\MediaLibrary\\Filament\\Pages\\QuarantinedMediaPage",
+                        "Capell\\Admin\\Support\\CapellAdminManager",
+                        "admin",
+                        "context"
                     ]
                 ],
                 "receipts": {
@@ -425,6 +570,11 @@
                             "admin-page",
                             "extension-page:capell-app/media-library:Capell\\MediaLibrary\\Filament\\Pages\\MediaHealthPage",
                             "Capell\\MediaLibrary\\Filament\\Pages\\MediaHealthPage"
+                        ],
+                        [
+                            "admin-page",
+                            "extension-page:capell-app/media-library:Capell\\MediaLibrary\\Filament\\Pages\\QuarantinedMediaPage",
+                            "Capell\\MediaLibrary\\Filament\\Pages\\QuarantinedMediaPage"
                         ]
                     ],
                     "model": [
@@ -450,6 +600,18 @@
                                         "tag": null,
                                         "type": "page"
                                     }
+                                ],
+                                "Capell\\MediaLibrary\\Filament\\Pages\\QuarantinedMediaPage": [
+                                    "Capell\\Admin\\Data\\AdminSurfaceContributionData",
+                                    {
+                                        "class": "Capell\\MediaLibrary\\Filament\\Pages\\QuarantinedMediaPage",
+                                        "group": null,
+                                        "key": "Capell\\MediaLibrary\\Filament\\Pages\\QuarantinedMediaPage",
+                                        "name": "default",
+                                        "position": null,
+                                        "tag": null,
+                                        "type": "page"
+                                    }
                                 ]
                             }
                         }
@@ -457,7 +619,8 @@
                     "Capell\\Admin\\Support\\Extensions\\ExtensionPageRegistry": {
                         "pages": {
                             "capell-app/media-library": [
-                                "Capell\\MediaLibrary\\Filament\\Pages\\MediaHealthPage"
+                                "Capell\\MediaLibrary\\Filament\\Pages\\MediaHealthPage",
+                                "Capell\\MediaLibrary\\Filament\\Pages\\QuarantinedMediaPage"
                             ]
                         }
                     },
@@ -495,6 +658,18 @@
                         null
                     ]
                 ],
+                "tagged-consumers": {
+                    "capell.content-graph.extractor": [
+                        "Capell\\MediaLibrary\\Support\\ContentGraph\\PagePictureOriginExtractor",
+                        "Capell\\MediaLibrary\\Support\\ContentGraph\\LayoutPictureOriginExtractor"
+                    ]
+                },
+                "tags": {
+                    "capell.content-graph.extractor": [
+                        "Capell\\MediaLibrary\\Support\\ContentGraph\\PagePictureOriginExtractor",
+                        "Capell\\MediaLibrary\\Support\\ContentGraph\\LayoutPictureOriginExtractor"
+                    ]
+                },
                 "views": {
                     "capell-media-library": ["<package>/resources/views"]
                 }
@@ -576,8 +751,20 @@
                                 "table": "layouts"
                             },
                             {
+                                "column": "meta",
+                                "table": "widgets"
+                            },
+                            {
+                                "column": "meta",
+                                "table": "sections"
+                            },
+                            {
                                 "column": "blocks",
                                 "table": "block_templates"
+                            },
+                            {
+                                "column": "parts",
+                                "table": "page_drafts"
                             }
                         ],
                         "usage_reference_resolvers": [
@@ -637,6 +824,9 @@
                     "capell.media_library.structured_reference_columns.1",
                     "capell.media_library.structured_reference_columns.1.column",
                     "capell.media_library.structured_reference_columns.1.table",
+                    "capell.media_library.structured_reference_columns.10",
+                    "capell.media_library.structured_reference_columns.10.column",
+                    "capell.media_library.structured_reference_columns.10.table",
                     "capell.media_library.structured_reference_columns.2",
                     "capell.media_library.structured_reference_columns.2.column",
                     "capell.media_library.structured_reference_columns.2.table",
@@ -655,6 +845,12 @@
                     "capell.media_library.structured_reference_columns.7",
                     "capell.media_library.structured_reference_columns.7.column",
                     "capell.media_library.structured_reference_columns.7.table",
+                    "capell.media_library.structured_reference_columns.8",
+                    "capell.media_library.structured_reference_columns.8.column",
+                    "capell.media_library.structured_reference_columns.8.table",
+                    "capell.media_library.structured_reference_columns.9",
+                    "capell.media_library.structured_reference_columns.9.column",
+                    "capell.media_library.structured_reference_columns.9.table",
                     "capell.media_library.usage_reference_resolvers",
                     "capell.media_library.usage_reference_resolvers.0",
                     "capell.media_library.usage_reference_resolvers.1",
@@ -698,6 +894,14 @@
                     "admin-page",
                     "extension-page:capell-app/media-library:Capell\\MediaLibrary\\Filament\\Pages\\MediaHealthPage",
                     "Capell\\MediaLibrary\\Filament\\Pages\\MediaHealthPage",
+                    "Capell\\Admin\\Support\\CapellAdminManager",
+                    "admin",
+                    "context"
+                ],
+                [
+                    "admin-page",
+                    "extension-page:capell-app/media-library:Capell\\MediaLibrary\\Filament\\Pages\\QuarantinedMediaPage",
+                    "Capell\\MediaLibrary\\Filament\\Pages\\QuarantinedMediaPage",
                     "Capell\\Admin\\Support\\CapellAdminManager",
                     "admin",
                     "context"

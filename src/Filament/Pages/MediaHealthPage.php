@@ -11,6 +11,7 @@ use Capell\Admin\Filament\Concerns\HasNavigationBadge;
 use Capell\Admin\Filament\Pages\SiteHealthPage;
 use Capell\MediaLibrary\Filament\Pages\Tables\MediaHealthTable;
 use Capell\MediaLibrary\Support\MediaHealthAuthorization;
+use Filament\Actions\Action;
 use Filament\Actions\Concerns\InteractsWithActions;
 use Filament\Actions\Contracts\HasActions;
 use Filament\Pages\Page;
@@ -77,5 +78,19 @@ class MediaHealthPage extends Page implements HasActions, HasTable, SiteHealthSu
     public function getTitle(): string|Htmlable
     {
         return __('capell-admin::heading.media_health');
+    }
+
+    /** @return array<int, Action> */
+    #[Override]
+    protected function getHeaderActions(): array
+    {
+        return [
+            Action::make('quarantine')
+                ->label(__('capell-media-library::package.quarantine.title'))
+                ->icon('heroicon-o-archive-box')
+                ->color('gray')
+                ->url(static fn (): string => QuarantinedMediaPage::getUrl())
+                ->visible(static fn (): bool => QuarantinedMediaPage::canAccess()),
+        ];
     }
 }

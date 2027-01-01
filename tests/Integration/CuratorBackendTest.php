@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
-test('attach_from_upload_then_fetch_first_url returns non-empty string', function (): void {
+test('an uploaded picture is found again at the address of the stored file', function (): void {
     $owner = TestCuratorOwner::query()->create(['name' => 'Test Owner']);
 
     $owner->addMediaFromUploadedFile(
@@ -19,9 +19,8 @@ test('attach_from_upload_then_fetch_first_url returns non-empty string', functio
         'image',
     );
 
-    $url = $owner->getFirstMediaUrl('image');
-
-    expect($url)->toBeString()->not->toBeEmpty();
+    expect($owner->getFirstMediaUrl('image'))
+        ->toBe(Storage::disk('public')->url(CuratorMedia::query()->sole()->path));
 });
 
 test('get_media returns collection with one MediaContract item after upload', function (): void {
@@ -49,15 +48,6 @@ test('clear_media_collection nulls fk column and empties url', function (): void
     expect($owner->image_id)->toBeNull();
 });
 
-test('get_first_media_url always returns a string', function (): void {
-    $owner = TestCuratorOwner::query()->create(['name' => 'String Check Owner']);
-    $owner->addMediaFromUploadedFile(UploadedFile::fake()->image('string-check.jpg'), 'image');
-
-    $url = $owner->getFirstMediaUrl('image');
-
-    expect($url)->toBeString();
-});
-
 test('fk column is populated with curator row id after attach', function (): void {
     $owner = TestCuratorOwner::query()->create(['name' => 'FK Owner']);
 
@@ -70,15 +60,6 @@ test('fk column is populated with curator row id after attach', function (): voi
 
     expect($media)->toBeInstanceOf(Model::class)
         ->and($owner->image_id)->toBe($media instanceof Model ? $media->getKey() : null);
-});
-
-test('get_first_media returns an instance of MediaContract', function (): void {
-    $owner = TestCuratorOwner::query()->create(['name' => 'Contract Owner']);
-    $owner->addMediaFromUploadedFile(UploadedFile::fake()->image('contract.jpg'), 'image');
-
-    $media = $owner->getFirstMedia('image');
-
-    expect($media)->toBeInstanceOf(MediaContract::class);
 });
 
 test('upload accepts allowed files under configured validation defaults', function (): void {

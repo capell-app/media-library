@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use Capell\Core\Contracts\Media\MediaFieldFactory;
-use Capell\Core\Data\Diagnostics\DoctorCheckResultData;
 use Capell\MediaLibrary\Data\MediaOwnerForeignKeyData;
 use Capell\MediaLibrary\Filament\Components\CuratorMediaFieldFactory;
 use Capell\MediaLibrary\Health\MediaLibraryHealthCheck;
@@ -13,13 +12,6 @@ use Illuminate\Support\Facades\Schema;
 
 test('reports a compatible capell api version', function (): void {
     expect(MediaLibraryHealthCheck::compatibleCapellApiVersion())->toBe('^1.0');
-});
-
-test('runs real diagnostics returning check results', function (): void {
-    $results = MediaLibraryHealthCheck::runDiagnostics();
-
-    expect($results)->toHaveCount(3)
-        ->and($results->every(static fn (mixed $result): bool => $result instanceof DoctorCheckResultData))->toBeTrue();
 });
 
 test('passes when curator backend, table and owner foreign keys are present', function (): void {

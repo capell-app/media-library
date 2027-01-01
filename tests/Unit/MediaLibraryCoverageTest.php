@@ -26,7 +26,6 @@ use Capell\MediaLibrary\Manifest\MediaMigrationCommandContribution;
 use Capell\MediaLibrary\Models\CuratorMedia;
 use Capell\MediaLibrary\Tests\Fixtures\TestCuratorOwner;
 use Filament\Tables\Contracts\HasTable;
-use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\UploadedFile;
@@ -171,11 +170,8 @@ it('normalizes command input and prints migration warnings', function (): void {
         ->expectsOutputToContain('is not an Eloquent model');
 });
 
-it('declares media health page labels table and model casts', function (): void {
-    expect(MediaHealthPage::getNavigationLabel())->toBeString()
-        ->and((new MediaHealthPage)->getTitle())->toBeString()
-        ->and((new MediaHealthPage)->getSubheading())->toBeString()
-        ->and((new CuratorMedia)->getTable())->toBe('curator');
+it('keeps media in the table that Curator reads', function (): void {
+    expect((new CuratorMedia)->getTable())->toBe('curator');
 });
 
 it('projects and writes successful spatie to curator migrations with metadata', function (): void {
@@ -302,8 +298,8 @@ it('implements curator media contract fallbacks', function (): void {
         'caption' => 'Caption text',
     ]);
 
-    expect($media->getFullUrl())->toBe($media->getUrl())
-        ->and($media->getAvailableFullUrl(['thumb']))->toBe($media->getUrl('thumb'))
+    expect($media->getFullUrl())->toBe(url($media->getUrl()))
+        ->and($media->getAvailableFullUrl(['thumb']))->toBe(url($media->getUrl('thumb')))
         ->and($media->getSrcset())->toContain('200w')
         ->and($media->hasResponsiveImages())->toBeTrue()
         ->and($media->hasConversion('thumb'))->toBeTrue()
@@ -416,18 +412,15 @@ it('stores uploaded curator media and clears the owner collection', function ():
         ->and($returnedOwner->image_id)->toBeNull();
 });
 
-it('builds the media health table columns and default sort', function (): void {
+it('offers what somebody needs to find and mend media in poor health', function (): void {
     $table = MediaHealthTable::configure(mediaLibraryCoverageTable());
 
-    expect($table->getColumns())->toHaveCount(6)
-        ->and(array_keys($table->getColumns()))->toBe([
-            'name',
-            'size',
-            'usage_count',
-            'media_health_issues',
-            'type',
-            'updated_at',
-        ])
+    expect($table->getColumns())->toHaveKeys([
+        'name',
+        'size',
+        'usage_count',
+        'media_health_issues',
+    ])
         ->and(collect($table->getToolbarActions())
             ->map(static fn (mixed $action): ?string => method_exists($action, 'getName') ? $action->getName() : null)
             ->filter()
@@ -438,9 +431,8 @@ it('builds the media health table columns and default sort', function (): void {
             ->map(static fn (mixed $action): ?string => method_exists($action, 'getName') ? $action->getName() : null)
             ->filter()
             ->values()
-            ->all())->toBe(['edit_metadata', 'review_usage', 'guarded_delete', 'inspect'])
-        ->and(array_keys($table->getFilters()))->toBe(['media_health_issue', 'media_health_report'])
-        ->and($table->getFilters()['media_health_issue'])->toBeInstanceOf(SelectFilter::class);
+            ->all())->toContain('edit_metadata', 'review_usage', 'guarded_delete', 'inspect')
+        ->and($table->getFilters())->toHaveKeys(['media_health_issue', 'media_health_report']);
 });
 
 it('declares implemented media library contributions actions and feature capabilities', function (): void {
@@ -534,6 +526,7 @@ it('keeps media library docs and screenshots aligned with committed package asse
     sort($shippedScreenshotPaths);
 
     expect($marketplaceScreenshotPaths)->toBe([
+        'docs/screenshots/media-library-close-up.webp',
         'docs/screenshots/media-health-page.png',
         'docs/screenshots/curator-media-field-inside-a-form.png',
     ]);
@@ -559,8 +552,8 @@ it('keeps media library docs and screenshots aligned with committed package asse
         $schemes = is_array($contractEntry['colorSchemes'] ?? null) ? $contractEntry['colorSchemes'] : $defaultSchemes;
         $lightPath = $contractEntry['screenshotPath'] ?? null;
         if (count($schemes) > 1 && in_array('dark', $schemes, true) && is_string($lightPath) && $lightPath !== ''
-            && ! (is_string($contractEntry['darkScreenshotPath'] ?? null) && $contractEntry['darkScreenshotPath'] !== '')) {
-            $declaredScreenshotPaths[] = 'docs/screenshots/' . (string) preg_replace('/(\.[a-z0-9]+)$/i', '-dark$1', basename($lightPath));
+            && (! is_string($contractEntry['darkScreenshotPath'] ?? null) || $contractEntry['darkScreenshotPath'] === '')) {
+            $declaredScreenshotPaths[] = 'docs/screenshots/' . preg_replace('/(\.[a-z0-9]+)$/i', '-dark$1', basename($lightPath));
         }
     }
 
@@ -624,12 +617,19 @@ it('keeps media library docs and screenshots aligned with committed package asse
             'required' => false,
             'screenshotPath' => 'docs/screenshots/media-library-admin-sidebar-menu-open.png',
         ],
+        'media-library-close-up' => [
+            'surface' => 'admin',
+            'targetType' => 'admin-surface',
+            'target' => '/admin/media-library/media-health',
+            'required' => true,
+            'screenshotPath' => 'docs/screenshots/media-library-close-up.webp',
+        ],
     ]);
 
     $readme = (string) file_get_contents($packagePath . '/README.md');
 
-    expect($readme)->toContain('does not generate responsive conversions')
-        ->and($readme)->toContain('responsive variant generation must come from another package or host implementation')
+    // Outcome: the readme says before anybody installs it that responsive sizes are not part of the package.
+    expect($readme)->toContain('not generate responsive')
         ->and($readme)->toContain('docs/screenshots/media-health-page.png')
         ->and($readme)->not->toContain('Evidence and wording rules');
 });

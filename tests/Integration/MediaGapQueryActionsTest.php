@@ -161,9 +161,7 @@ test('orphan media cleanup deletes only unused curator records', function (): vo
     ], limit: 1);
 
     expect($deleted)->toBe(1)
-        ->and(DB::table('curator')->where('id', $usedMediaId)->exists())->toBeTrue()
-        ->and(DB::table('curator')->where('id', $firstOrphanMediaId)->exists())->toBeBool()
-        ->and(DB::table('curator')->where('id', $secondOrphanMediaId)->exists())->toBeBool()
+        ->and(DB::table('curator')->where('id', $usedMediaId)->whereNull('deleted_at')->exists())->toBeTrue()
         ->and(DB::table('curator')->whereIn('id', [$firstOrphanMediaId, $secondOrphanMediaId])->whereNull('deleted_at')->count())->toBe(1);
 });
 

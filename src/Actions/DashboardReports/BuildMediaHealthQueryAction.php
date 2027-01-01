@@ -24,6 +24,8 @@ final class BuildMediaHealthQueryAction
     use AsFake;
     use AsObject;
 
+    private const int MOST_REMEMBERED_ROWS = 1000;
+
     /**
      * @param  array<int, array{table: string, column: string}>|null  $ownerForeignKeys
      * @return Builder<CuratorMedia>
@@ -52,15 +54,14 @@ final class BuildMediaHealthQueryAction
         $unusedSelect = $this->unusedFlagExpression($usageCountExpression, $knownOwnerForeignKeys !== [])
             . ' as ' . MediaHealthIssue::Unused->flagColumn();
 
-        (new SqlFragment($missingAltSelect))->applySelect($query->getQuery());
-        (new SqlFragment($staleSelect, [$staleThreshold->toDateTimeString()]))->applySelect($query->getQuery());
-        (new SqlFragment($unusedSelect))->applySelect($query->getQuery());
+        new SqlFragment($missingAltSelect)->applySelect($query->getQuery());
+        new SqlFragment($staleSelect, [$staleThreshold->toDateTimeString()])->applySelect($query->getQuery());
+        new SqlFragment($unusedSelect)->applySelect($query->getQuery());
 
         $query
             ->where(function (Builder $nestedCuratorQuery) use ($knownOwnerForeignKeys, $staleThreshold, $usageCountExpression): void {
                 $nestedCuratorQuery
-                    ->whereNull('alt')
-                    ->orWhere('alt', '')
+                    ->whereRaw($this->missingAltFlagExpression() . ' = 1')
                     ->orWhere('updated_at', '<', $staleThreshold);
 
                 if ($knownOwnerForeignKeys !== []) {
@@ -68,7 +69,9 @@ final class BuildMediaHealthQueryAction
                 }
             });
 
-        if (! $useCache || $this->cacheTtlSeconds() < 1) {
+        // A query made from remembered rows names every file several times over. A database refuses a statement with too
+        // many values, so a large library is always asked directly.
+        if (! $useCache || $this->cacheTtlSeconds() < 1 || $query->count() > self::MOST_REMEMBERED_ROWS) {
             return $query;
         }
 
@@ -94,13 +97,18 @@ final class BuildMediaHealthQueryAction
                 ->all(),
         );
 
-        return resolve(CuratorMediaQueryFactory::class)->cachedReportRowsQuery($rows, self::cachedColumnDefaults());
+        return resolve(CuratorMediaQueryFactory::class)->cachedReportRowsQuery($rows, $this->cachedColumnDefaults());
+    }
+
+    private static function intValue(mixed $value): int
+    {
+        return is_numeric($value) ? (int) $value : 0;
     }
 
     /**
      * @return array<string, int>
      */
-    private static function cachedColumnDefaults(): array
+    private function cachedColumnDefaults(): array
     {
         $defaults = ['usage_count' => 0];
 
@@ -109,11 +117,6 @@ final class BuildMediaHealthQueryAction
         }
 
         return $defaults;
-    }
-
-    private static function intValue(mixed $value): int
-    {
-        return is_numeric($value) ? (int) $value : 0;
     }
 
     /**
@@ -173,9 +176,11 @@ final class BuildMediaHealthQueryAction
         return array_values($payload);
     }
 
+    /** @return literal-string */
     private function missingAltFlagExpression(): string
     {
-        return "case when alt is null or alt = '' then 1 else 0 end";
+        // Only a picture has a description for people who cannot see it. A PDF has its title and its text.
+        return "case when (alt is null or alt = '') and type like 'image/%' then 1 else 0 end";
     }
 
     private function staleFlagExpression(): string

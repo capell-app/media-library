@@ -27,7 +27,10 @@ final class PurgeQuarantinedMediaAction
     /**
      * Permanently removes media quarantined for longer than the retention
      * period. Usage is re-checked under lock with every resolver first, and a
-     * row that is referenced again is restored instead. Blobs are removed only
+     * row that is referenced again is restored instead. A picture that somebody
+     * removed while it was in use never comes back: they were told, and pages
+     * that still name it have shown none since. Neither does one whose file is
+     * gone already. Blobs are removed only
      * after the row deletion has committed, and every failed removal is
      * reported rather than swallowed.
      */
@@ -71,6 +74,10 @@ final class PurgeQuarantinedMediaAction
             array_push($restoredIds, ...$batch['restored']);
         }
 
+        if ($restoredIds !== []) {
+            ShowReturnedPicturesAction::run(CuratorMedia::query()->findMany($restoredIds));
+        }
+
         if ($failures !== []) {
             Log::warning('Quarantined media blobs could not be deleted.', [
                 'count' => count($failures),
@@ -103,8 +110,12 @@ final class PurgeQuarantinedMediaAction
 
         $referencedIds = resolve(MediaUsageReferenceChecker::class)->referencedMediaIds($locked);
 
-        $restored = $locked->filter(fn (CuratorMedia $media): bool => in_array($this->key($media), $referencedIds, true));
-        $purging = $locked->reject(fn (CuratorMedia $media): bool => in_array($this->key($media), $referencedIds, true));
+        // Before a removed picture kept its file, the file went at once. Such a picture would come back as a broken one.
+        $isRestored = fn (CuratorMedia $media): bool => ! $media->wasRemovedInUse()
+            && in_array($this->key($media), $referencedIds, true)
+            && Storage::disk($media->disk)->exists($media->path);
+        $restored = $locked->filter($isRestored);
+        $purging = $locked->reject($isRestored);
 
         if ($restored->isNotEmpty()) {
             CuratorMedia::onlyTrashed()

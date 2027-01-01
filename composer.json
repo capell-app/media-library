@@ -10,16 +10,16 @@
     "license": "MIT",
     "authors": [
         {
-            "name": "Howdu",
-            "email": "capell.app26@gmail.com",
+            "name": "Capell",
+            "email": "appcapello@gmail.com",
             "role": "Developer"
         }
     ],
     "require": {
         "php": "^8.4",
-        "awcodes/filament-curator": "^5.6.6",
+        "awcodes/filament-curator": "^5.6.13",
         "capell-app/admin": "^1.0.100",
-        "capell-app/core": "^1.0.100"
+        "capell-app/core": "^1.0.101"
     },
     "conflict": {
         "capell-app/frontend": "<1.0.72"

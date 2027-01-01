@@ -13,13 +13,17 @@ use Capell\MediaLibrary\Actions\DashboardReports\BuildMediaHealthTotalsAction;
 use Capell\MediaLibrary\Actions\DashboardReports\BuildMediaUsageDrilldownAction;
 use Capell\MediaLibrary\Actions\DashboardReports\BuildMissingRightsMetadataQueryAction;
 use Capell\MediaLibrary\Actions\DashboardReports\DeleteOrphanMediaRecordsAction;
+use Capell\MediaLibrary\Actions\DashboardReports\ResolveOwnerForeignKeysAction;
 use Capell\MediaLibrary\Actions\UpdateMediaAltTextAction;
+use Capell\MediaLibrary\Actions\Usage\SyncStructuredMediaUsageAction;
 use Capell\MediaLibrary\Data\MediaHealthIssuesData;
 use Capell\MediaLibrary\Data\MediaHealthTotalsData;
 use Capell\MediaLibrary\Enums\MediaHealthIssue;
+use Capell\MediaLibrary\Filament\Pages\QuarantinedMediaPage;
 use Capell\MediaLibrary\Models\CuratorMedia;
 use Capell\MediaLibrary\Support\MediaHealthAuthorization;
 use Capell\MediaLibrary\Support\MediaUsageQueryExpressions;
+use Capell\MediaLibrary\Support\UsageResolvers\StructuredColumnUsageResolver;
 use Carbon\CarbonInterface;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
@@ -40,6 +44,8 @@ use Throwable;
 
 class MediaHealthTable implements TableConfigurator
 {
+    private const int USAGE_LINES_PER_TABLE = 50;
+
     public static function configure(Table $table): Table
     {
         return $table
@@ -100,7 +106,7 @@ class MediaHealthTable implements TableConfigurator
                     ->color('danger')
                     ->requiresConfirmation()
                     ->modalHeading(__('capell-media-library::package.media_health.delete_orphan_media_heading'))
-                    ->modalDescription(__('capell-media-library::package.media_health.delete_orphan_media_description', ['days' => self::quarantineRetentionDays()]))
+                    ->modalDescription(__('capell-media-library::package.media_health.delete_orphan_media_description', ['days' => QuarantinedMediaPage::retentionDays()]))
                     ->authorize(static fn (): bool => MediaHealthAuthorization::canDeleteOrphanMedia(auth()->user()))
                     ->visible(static fn (): bool => MediaHealthAuthorization::canDeleteOrphanMedia(auth()->user()))
                     ->action(function (EloquentCollection $records): void {
@@ -198,16 +204,13 @@ class MediaHealthTable implements TableConfigurator
     }
 
     /**
-     * Reports only what the configured owner foreign keys can actually prove;
-     * an unconfigured report says so instead of implying the asset is unused.
+     * Reports only what the owner columns and the stored page, layout and widget
+     * content can actually prove; without a column to read it says so instead of
+     * implying the asset is unused.
      */
     public static function usageBreakdownContent(CuratorMedia $record): HtmlString
     {
-        $knownOwnerForeignKeys = resolve(MediaUsageQueryExpressions::class)->knownOwnerForeignKeys(
-            config('capell.media_library.owner_foreign_keys', []),
-        );
-
-        if ($knownOwnerForeignKeys === []) {
+        if (ResolveOwnerForeignKeysAction::run() === []) {
             return self::htmlParagraph(__('capell-media-library::package.media_health.row_actions.usage_unavailable'));
         }
 
@@ -220,6 +223,11 @@ class MediaHealthTable implements TableConfigurator
         $lines = [];
 
         foreach (BuildMediaUsageDrilldownAction::run((int) $recordId) as $reference) {
+            // The usage index is only a copy of the content that is named below.
+            if ($reference->table === SyncStructuredMediaUsageAction::table()) {
+                continue;
+            }
+
             $lines[] = sprintf(
                 '%s.%s #%s%s',
                 $reference->table,
@@ -227,6 +235,12 @@ class MediaHealthTable implements TableConfigurator
                 $reference->recordId,
                 $reference->label !== null ? ' (' . $reference->label . ')' : '',
             );
+        }
+
+        foreach (resolve(StructuredColumnUsageResolver::class)->rowsUsing($record) as $table => $ids) {
+            foreach (array_slice($ids, 0, self::USAGE_LINES_PER_TABLE) as $id) {
+                $lines[] = sprintf('%s #%d', $table, $id);
+            }
         }
 
         if ($lines === []) {
@@ -375,7 +389,7 @@ class MediaHealthTable implements TableConfigurator
             ->color('danger')
             ->requiresConfirmation()
             ->modalHeading(__('capell-media-library::package.media_health.delete_orphan_media_heading'))
-            ->modalDescription(__('capell-media-library::package.media_health.delete_orphan_media_description', ['days' => self::quarantineRetentionDays()]))
+            ->modalDescription(__('capell-media-library::package.media_health.delete_orphan_media_description', ['days' => QuarantinedMediaPage::retentionDays()]))
             ->authorize(static fn (): bool => MediaHealthAuthorization::canDeleteOrphanMedia(auth()->user()))
             ->visible(static fn (CuratorMedia $record): bool => self::rowPrimaryIssue($record) === MediaHealthIssue::Unused
                 && MediaHealthAuthorization::canDeleteOrphanMedia(auth()->user()))
@@ -524,7 +538,7 @@ class MediaHealthTable implements TableConfigurator
             ->color('danger')
             ->requiresConfirmation()
             ->modalHeading(__('capell-media-library::package.media_health.delete_orphan_media_heading'))
-            ->modalDescription(__('capell-media-library::package.media_health.delete_orphan_media_description', ['days' => self::quarantineRetentionDays()]))
+            ->modalDescription(__('capell-media-library::package.media_health.delete_orphan_media_description', ['days' => QuarantinedMediaPage::retentionDays()]))
             ->authorize(static fn (): bool => MediaHealthAuthorization::canDeleteOrphanMedia(auth()->user()))
             ->visible(static fn (): bool => $unusedTotal > 0 && MediaHealthAuthorization::canDeleteOrphanMedia(auth()->user()))
             ->action(static function () use ($unusedTotal): void {
@@ -537,19 +551,12 @@ class MediaHealthTable implements TableConfigurator
             });
     }
 
-    private static function quarantineRetentionDays(): int
-    {
-        $days = config('capell.media_library.quarantine_retention_days', 30);
-
-        return is_numeric($days) ? max(0, (int) $days) : 30;
-    }
-
     private static function notifyDeleted(int $deletedCount): void
     {
         Notification::make('capell-media-library-orphan-media-deleted')
             ->title(__('capell-media-library::package.media_health.orphan_media_deleted', [
                 'count' => $deletedCount,
-                'days' => self::quarantineRetentionDays(),
+                'days' => QuarantinedMediaPage::retentionDays(),
             ]))
             ->success()
             ->send();
@@ -590,7 +597,7 @@ class MediaHealthTable implements TableConfigurator
     private static function applyIssueFilter(Builder $query, mixed $issue): Builder
     {
         return match (MediaHealthIssue::tryFrom(is_string($issue) ? $issue : '')) {
-            MediaHealthIssue::MissingAlt => $query->where(function (Builder $nestedCuratorQuery): void {
+            MediaHealthIssue::MissingAlt => $query->where('type', 'like', 'image/%')->where(function (Builder $nestedCuratorQuery): void {
                 $nestedCuratorQuery
                     ->whereNull('alt')
                     ->orWhere('alt', '');
@@ -631,9 +638,8 @@ class MediaHealthTable implements TableConfigurator
 
     private static function usageCountExpression(): ?string
     {
-        $knownOwnerForeignKeys = resolve(MediaUsageQueryExpressions::class)->knownOwnerForeignKeys(
-            config('capell.media_library.owner_foreign_keys', []),
-        );
+        // The same columns as the list itself, so its Unused badge and this filter never disagree.
+        $knownOwnerForeignKeys = ResolveOwnerForeignKeysAction::run();
 
         if ($knownOwnerForeignKeys === []) {
             return null;

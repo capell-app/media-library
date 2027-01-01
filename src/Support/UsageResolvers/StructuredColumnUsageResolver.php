@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Capell\MediaLibrary\Support\UsageResolvers;
 
+use Capell\Core\Contracts\Pageable;
+use Capell\Core\Facades\CapellCore;
 use Capell\Core\Support\Database\RuntimeSchemaState;
 use Capell\Core\Support\TableName;
 use Capell\MediaLibrary\Contracts\MediaUsageReferenceResolver;
@@ -20,7 +22,10 @@ use Throwable;
  * Media referenced from JSON, widget settings or rich text. A media counts as
  * referenced when a configured column contains its stored path, holds its id
  * under a media-like key (at any depth), or carries a rich-text media id
- * attribute. Matching is deliberately generous.
+ * attribute. Matching is deliberately generous, so that nothing in use is deleted.
+ *
+ * Which sites use a media is asked more strictly: only a media that somebody chose counts, as a picture in the text or
+ * in a media field. A number that merely stands in the words does not.
  */
 final class StructuredColumnUsageResolver implements MediaUsageReferenceResolver
 {
@@ -28,6 +33,17 @@ final class StructuredColumnUsageResolver implements MediaUsageReferenceResolver
         'media', 'image', 'file', 'attachment', 'document', 'logo',
         'icon', 'avatar', 'thumbnail', 'background', 'photo', 'picture', 'poster', 'cover', 'banner',
     ];
+
+    /** Read as well when a site has a config file of its own that does not list them: visitors see these pictures, or will once a draft is live. */
+    private const array PICTURE_COLUMNS = [
+        ['table' => 'sites', 'column' => 'meta'],
+        ['table' => 'widgets', 'column' => 'meta'],
+        ['table' => 'sections', 'column' => 'meta'],
+        ['table' => 'page_drafts', 'column' => 'parts'],
+    ];
+
+    /** The elements of stored text that show or open a file. */
+    private const string FILE_ELEMENTS = '/<(?:img|picture|source|video|audio|figure|a)\b(?:[^>"\']|"[^"]*"|\'[^\']*\')*>/i';
 
     private const int PATH_PATTERNS_PER_QUERY = 100;
 
@@ -91,7 +107,7 @@ final class StructuredColumnUsageResolver implements MediaUsageReferenceResolver
                 static fn (string $name): bool => $schema->hasColumn($table, $name),
             ));
 
-            foreach ($this->scanRows($table, $column, $candidates, $extra) as [$row, $ids]) {
+            foreach ($this->scanRows($table, $column, $candidates, $extra, chosenOnly: true) as [$row, $ids]) {
                 if (! in_array($id, $ids, true)) {
                     continue;
                 }
@@ -140,7 +156,7 @@ final class StructuredColumnUsageResolver implements MediaUsageReferenceResolver
     }
 
     /**
-     * The Curator media one stored column value references, by the same rules the usage check applies.
+     * The Curator media somebody chose in one stored column value.
      *
      * @return list<int>
      */
@@ -150,20 +166,7 @@ final class StructuredColumnUsageResolver implements MediaUsageReferenceResolver
             return [];
         }
 
-        $ids = [];
-
-        if (preg_match_all('/data-(?:curator-id|curator-media-id|media-id|id)\s*=\s*\\\\*["\']?(\d+)/i', $value, $matches) > 0) {
-            foreach ($matches[1] as $match) {
-                $ids[(int) $match] = true;
-            }
-        }
-
-        $decoded = $this->decode($value);
-
-        if ($decoded !== null) {
-            $this->collectIds($decoded, false, $ids);
-        }
-
+        $ids = $this->chosenIn($value)['ids'];
         $names = [];
 
         if (preg_match_all('~[^/\\\\"\'\s<>()=]+\.[a-z0-9]{2,5}\b~i', str_replace('\\/', '/', $value), $files) > 0) {
@@ -194,11 +197,12 @@ final class StructuredColumnUsageResolver implements MediaUsageReferenceResolver
             }
         }
 
-        return $candidates === [] ? [] : $this->referencedIn($value, $candidates);
+        return $candidates === [] ? [] : $this->chosenAmong($value, $candidates);
     }
 
     /**
-     * The configured structured columns that exist, as resolved table and column names.
+     * The configured structured columns that exist, and where a site, a widget, a section and every kind of page, such
+     * as an article, name their pictures. As resolved table and column names.
      *
      * @return list<array{0: string, 1: string}>
      */
@@ -208,7 +212,7 @@ final class StructuredColumnUsageResolver implements MediaUsageReferenceResolver
         $schema = resolve(RuntimeSchemaState::class);
         $columns = [];
 
-        foreach (is_array($configured) ? $configured : [] as $entry) {
+        foreach ([...(is_array($configured) ? $configured : []), ...self::PICTURE_COLUMNS, ...$this->pageColumns()] as $entry) {
             $table = is_array($entry) ? ($entry['table'] ?? null) : null;
             $column = is_array($entry) ? ($entry['column'] ?? null) : null;
 
@@ -270,6 +274,20 @@ final class StructuredColumnUsageResolver implements MediaUsageReferenceResolver
         return is_numeric($siteId) ? (int) $siteId : null;
     }
 
+    /** @return list<array{table: string, column: string}> */
+    private function pageColumns(): array
+    {
+        $columns = [];
+
+        foreach (CapellCore::getModels() as $model) {
+            if (is_a($model, Pageable::class, true)) {
+                $columns[] = ['table' => (new $model)->getTable(), 'column' => 'meta'];
+            }
+        }
+
+        return $columns;
+    }
+
     /**
      * @return list<string>
      */
@@ -304,7 +322,7 @@ final class StructuredColumnUsageResolver implements MediaUsageReferenceResolver
      * @param  list<string>  $extraColumns
      * @return Generator<int, array{0: object, 1: list<int>}>
      */
-    private function scanRows(string $table, string $column, array $candidates, array $extraColumns): Generator
+    private function scanRows(string $table, string $column, array $candidates, array $extraColumns, bool $chosenOnly = false): Generator
     {
         $connection = DB::connection();
         $grammar = $connection->getQueryGrammar();
@@ -332,7 +350,7 @@ final class StructuredColumnUsageResolver implements MediaUsageReferenceResolver
                     continue;
                 }
 
-                $ids = $this->referencedIn($value, $candidates);
+                $ids = $chosenOnly ? $this->chosenAmong($value, $candidates) : $this->referencedIn($value, $candidates);
 
                 if ($ids !== []) {
                     yield [$row, $ids];
@@ -402,6 +420,114 @@ final class StructuredColumnUsageResolver implements MediaUsageReferenceResolver
         return array_values($found);
     }
 
+    /**
+     * @param  array<int, string>  $candidates
+     * @return list<int>
+     */
+    private function chosenAmong(string $value, array $candidates): array
+    {
+        ['ids' => $ids, 'addresses' => $addresses] = $this->chosenIn($value);
+        $chosen = [];
+
+        foreach ($candidates as $id => $path) {
+            $named = $path !== '' && array_any(
+                $addresses,
+                fn (string $address): bool => str_contains($address, $path) || str_contains($address, $this->encodePath($path)),
+            );
+
+            if ($named || isset($ids[$id])) {
+                $chosen[] = $id;
+            }
+        }
+
+        return $chosen;
+    }
+
+    /**
+     * What somebody chose in a stored value: the numbers of the files, and the addresses of files.
+     *
+     * @return array{ids: array<int, true>, addresses: list<string>}
+     */
+    private function chosenIn(string $value): array
+    {
+        $decoded = $this->decode($value);
+        $chosen = ['ids' => [], 'addresses' => []];
+
+        foreach ($decoded === null ? [[null, null, $value]] : $this->leaves($decoded) as [$key, $list, $leaf]) {
+            if (is_int($leaf) || (is_string($leaf) && ctype_digit($leaf))) {
+                if ($this->namesAFile($key, $list)) {
+                    $chosen['ids'][(int) $leaf] = true;
+                }
+
+                continue;
+            }
+
+            if (! is_string($leaf)) {
+                continue;
+            }
+
+            // A setting that holds nothing but the address of a file.
+            if ($decoded !== null && preg_match('~^[^<>]+\.[a-z0-9]{2,5}(?:[?#]\S*)?$~i', $leaf) === 1) {
+                $chosen['addresses'][] = $leaf;
+
+                continue;
+            }
+
+            preg_match_all(self::FILE_ELEMENTS, $leaf, $elements);
+
+            foreach ($elements[0] as $element) {
+                $chosen['addresses'][] = html_entity_decode($element, ENT_QUOTES | ENT_HTML5);
+
+                if (preg_match('/\sdata-(?:curator-id|curator-media-id|media-id|id)\s*=\s*["\']?(\d+)(?=["\'\s\/>])/i', $element, $match) === 1) {
+                    $chosen['ids'][(int) $match[1]] = true;
+                }
+            }
+        }
+
+        return $chosen;
+    }
+
+    /**
+     * Every single value of a stored setting, with its own key and the nearest named key around it.
+     *
+     * @param  array<array-key, mixed>  $data
+     * @return Generator<int, array{0: int|string, 1: string|null, 2: mixed}>
+     */
+    private function leaves(array $data, ?string $around = null): Generator
+    {
+        foreach ($data as $key => $value) {
+            // A draft of the visual editor keeps each row as the database holds it: settings are JSON text inside the JSON.
+            $value = $this->unpacked($value);
+
+            if (is_array($value)) {
+                yield from $this->leaves($value, is_string($key) ? $key : $around);
+
+                continue;
+            }
+
+            yield [$key, $around, $value];
+        }
+    }
+
+    private function unpacked(mixed $value): mixed
+    {
+        return is_string($value) && in_array(ltrim($value)[0] ?? '', ['{', '['], true) ? $this->decode($value) ?? $value : $value;
+    }
+
+    /** Whether a number under this key is a file: `image_id`, or the `id` or a list item under `images`. */
+    private function namesAFile(int|string|null $key, ?string $around): bool
+    {
+        $name = is_int($key) || (is_string($key) && strtolower($key) === 'id') ? $around : $key;
+
+        if ($name === null) {
+            return false;
+        }
+
+        $words = strtolower(preg_replace(['/([a-z0-9])([A-Z])/', '/[-.\s]+/'], ['$1_$2', '_'], $name) ?? $name);
+
+        return preg_match('/(?:^|_)(?:' . implode('|', self::MEDIA_KEYS) . ')s?(?:_(?:dark|light|mobile|tablet|desktop|small|large))?(?:_ids?)?$/', $words) === 1;
+    }
+
     private function encodePath(string $path): string
     {
         return implode('/', array_map(rawurlencode(...), explode('/', $path)));
@@ -425,6 +551,11 @@ final class StructuredColumnUsageResolver implements MediaUsageReferenceResolver
             $decoded = json_decode($decoded, true);
         }
 
+        // Core keeps a draft as one JSON text under this key, so that its blocks stay in the order they were given.
+        if (is_array($decoded) && array_keys($decoded) === ['ordered_json'] && is_string($decoded['ordered_json'])) {
+            $decoded = json_decode($decoded['ordered_json'], true);
+        }
+
         return is_array($decoded) ? $decoded : null;
     }
 
@@ -436,6 +567,7 @@ final class StructuredColumnUsageResolver implements MediaUsageReferenceResolver
     {
         foreach ($data as $key => $value) {
             $isMediaKey = $insideMediaKey || $this->isMediaKey($key);
+            $value = $this->unpacked($value);
 
             if (is_array($value)) {
                 $this->collectIds($value, $isMediaKey, $ids);
@@ -469,13 +601,7 @@ final class StructuredColumnUsageResolver implements MediaUsageReferenceResolver
 
         $lower = strtolower($key);
 
-        foreach (self::MEDIA_KEYS as $mediaKey) {
-            if (str_contains($lower, $mediaKey)) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any(self::MEDIA_KEYS, fn (string $mediaKey): bool => str_contains($lower, $mediaKey));
     }
 
     private function escapeLike(string $value): string

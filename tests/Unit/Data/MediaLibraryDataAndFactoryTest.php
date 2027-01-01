@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use Awcodes\Curator\Components\Forms\CuratorPicker;
 use Capell\MediaLibrary\Data\MigrateSpatieMediaInput;
 use Capell\MediaLibrary\Data\MigrateSpatieMediaResult;
 use Capell\MediaLibrary\Filament\Components\CuratorMediaFieldFactory;
@@ -39,8 +38,7 @@ it('builds curator media fields and declares package health compatibility', func
     $imageField = (new CuratorMediaFieldFactory)->make('image');
     $socialImageField = (new CuratorMediaFieldFactory)->make('socialImage');
 
-    expect($field)->toBeInstanceOf(CuratorPicker::class)
-        ->and($field->getName())->toBe('featured_image_id')
+    expect($field->getName())->toBe('featured_image_id')
         ->and($imageField->getName())->toBe('image_id')
         ->and($socialImageField->getName())->toBe('social_image_id')
         ->and(MediaLibraryHealthCheck::compatibleCapellApiVersion())->toBe('^1.0');

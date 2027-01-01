@@ -1,6 +1,6 @@
 ## What it does for you
 
-Media Library is where you keep your images and files in one place and reuse them anywhere on your site. You upload media, organise it into folders, search instead of re-uploading, add alt text for accessibility, and pick media when filling in a page or widget.
+Media Library is where you keep your images and files in one place and reuse them anywhere on your site. You upload media, search instead of re-uploading, add alt text for accessibility, and pick media when filling in a page or widget.
 
 ## Your screens
 
@@ -10,12 +10,12 @@ Media Library is where you keep your images and files in one place and reuse the
 ## What you can do
 
 - Upload images and files.
-- Organise media into folders.
 - Search the library to find media quickly.
 - Add alt text to an image.
 - Replace a file while keeping it in the same place.
 - Record the copyright holder and licence on an image, so it stops appearing in the missing rights report.
 - See only the media used on the sites you can work on, in the library and in the picker.
+- Choose a picture from Media in the picker as well. You see there the pictures that you see in Media, and private ones are left out.
 - Pick existing media when editing a page.
 
 ## Where to find it
@@ -37,7 +37,7 @@ Go to **Media Library** in the admin, or open it from any image field while edit
 
 - **System > Site health > Media health** shows assets with missing alt text, an old `updated_at` timestamp, or no discovered owner reference. Every issue a record carries is reported: a record that is missing alt text, stale, and unused shows all three badges, and the header actions carry the per-issue totals. The timestamp column is labelled **Updated** because that is exactly what it holds; no page-view or last-render signal is tracked.
 - Report rows are cached for 60 seconds by default. A correction may therefore take up to the configured cache period to disappear from the report.
-- Media health is global rather than site-scoped. `View:MediaHealthPage` opens it; `Delete:MediaHealthPage` additionally reveals and authorises **Move unused media to quarantine**. Give destructive access only to operators who can assess usage across every site.
+- Media health is global rather than site-scoped. `View:MediaHealthPage` opens it; `Delete:MediaHealthPage` additionally reveals and authorises **Move unused media to quarantine** and opens **In quarantine**, the list of files in quarantine with the day each is deleted for good and **Restore**. Give destructive access only to operators who can assess usage across every site.
 - Cleanup rechecks current references inside the delete transaction. It retains a record that became attached after the report loaded and keeps a blob that another Curator row shares. If the configured disk is unavailable or file deletion fails, the database row is still removed and the blob can remain for a storage administrator to reconcile.
 - Usage is calculated only from configured owner foreign keys or recognised conventional columns. If discovery is disabled and no valid keys are configured, the unused report is deliberately empty and cleanup deletes nothing.
 - Every row carries exactly one next action for its most correctable issue: **Edit metadata** fixes missing alt text in place, **Review usage** shows the configured owner references a stale asset actually has (or says usage cannot be checked when no owner foreign keys are configured), and **Delete** guard-deletes a single unused record for an operator with destructive access. A healthy row, or an unused row the current operator cannot delete, gets a read-only **Inspect** action instead, which also reports whether the file is present on its configured disk.
@@ -49,7 +49,7 @@ The console command `capell:media-migrate-to-curator` is for an integrator movin
 
 The Curator table and each owner's `<collection>_id` column must already exist. The migration creates or reuses a Curator row by disk and path, preserves mapped metadata and source-disk visibility, and fills an owner foreign key only when it is currently empty. It does not move or delete the source file or Spatie row.
 
-This backend represents one asset per owner collection, so it is not a gallery migration. Missing owner models or foreign-key columns are warned and skipped. Processing continues after row-level errors and the command still returns success with warnings, which means a run can be partial. Fix the reported cause and rerun: existing Curator rows are reused and already-filled owner fields are left unchanged.
+This backend represents one asset per owner collection, so it is not a gallery migration. Missing owner models or foreign-key columns are warned and skipped. A page keeps its picture in its own settings and has no such column, so the command does not move page pictures: choose those again in the page editor. Processing continues after row-level errors and the command still returns success with warnings, which means a run can be partial. Fix the reported cause and rerun: existing Curator rows are reused and already-filled owner fields are left unchanged.
 
 ## Good to know
 
